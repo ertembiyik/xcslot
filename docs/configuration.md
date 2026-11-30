@@ -11,6 +11,11 @@ xcslot needs no configuration. Two optional files change its defaults.
 | Swift package                                                | Nothing; use `xcslot run -- swift build`. `.build` stays in the slot.                                                                                                                                                                                                                                                                                         |
 | Anything else that generates a project                       | Declare the step in `.xcslot.json`.                                                                                                                                                                                                                                                                                                                           |
 
+From a standalone Swift package in a Tuist repository, xcslot skips automatic Tuist setup when the nearest
+manifest is the package's `Package.swift` and all detected command paths stay inside it. A nearer
+`Tuist.swift`, `Project.swift`, or `Workspace.swift` stops the search; `Tuist/Package.swift` does not count as
+a standalone package. Custom `prepare` steps still run.
+
 ## `.xcslot.json`, per repository
 
 In the repository root, all keys optional:

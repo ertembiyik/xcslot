@@ -8,6 +8,7 @@ import type { PrepareStep } from "../slot/prepare.ts";
 
 const TUIST_MANIFEST = /(^|\/)(Project|Tuist|Workspace|Package)\.swift$|\/Tuist\/.*\.swift$|Package\.resolved$/;
 const TUIST_PACKAGES = /(^|\/)Tuist\/Package\.(swift|resolved)$/;
+const TUIST_BOUNDARIES = ["Tuist.swift", "Project.swift", "Workspace.swift"];
 const MISE_FILES = ["mise.toml", ".mise.toml", ".tool-versions"];
 
 /** A repository that pins Tuist with mise is run through mise, so the slot builds with the pinned version. */
@@ -20,6 +21,19 @@ function tuistCommand(slotSrc: string, projectDir: string): string[] {
 
 /** Whether `path` is `dir` or lies under it; both are relative to the repository root, which is ".". */
 const within = (path: string, dir: string) => dir === "." || path === dir || path.startsWith(`${dir}/`);
+
+/** Find the nearest package or Tuist boundary from the command's directory. */
+function inStandalonePackage(tracked: readonly string[], touched: readonly string[]): boolean {
+  const files = new Set(tracked);
+  for (let dir = touched[0] ?? "."; ; dir = dirname(dir)) {
+    if (TUIST_BOUNDARIES.some((name) => files.has(join(dir, name)))) return false;
+    const manifest = join(dir, "Package.swift");
+    if (files.has(manifest) && !TUIST_PACKAGES.test(manifest)) {
+      return touched.every((path) => within(path, dir));
+    }
+    if (dir === ".") return false;
+  }
+}
 
 /**
  * A Tuist project is generated inside the slot: the generated workspace holds absolute paths, and `tuist
@@ -70,7 +84,7 @@ export function prepareSteps(
   touched: readonly string[],
 ): Result<PrepareStep[], XcslotError> {
   return gitList(slotSrc, "ls-files", "-co", "--exclude-standard").andThen((tracked) => {
-    const steps = tuistSteps(slotSrc, tracked, touched);
+    const steps = inStandalonePackage(tracked, touched) ? [] : tuistSteps(slotSrc, tracked, touched);
     for (const step of config.prepare) {
       const inputs = gitList(slotSrc, "ls-files", "-co", "--exclude-standard", "--", ...step.inputs);
       if (inputs.isErr()) return inputs.map(() => steps);

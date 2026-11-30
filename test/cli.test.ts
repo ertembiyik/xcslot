@@ -421,3 +421,34 @@ test("a Tuist project is generated only for a command that touches it", async ()
   expect((await cli(["run", "--", "true"], { cwd: repo, home, env })).stderr).toContain("tuist generate");
   expect(generated()).toBe(3);
 });
+
+test("a standalone package skips root Tuist preparation without skipping custom preparation", async () => {
+  const repo = makeRepo({
+    "Tuist.swift": "",
+    "Tuist/Package.swift": "",
+    "Packages/Example/Package.swift": "",
+    "Packages/Example/Sources/Example.swift": "",
+    ".xcslot.json": JSON.stringify({
+      prepare: [{ name: "custom setup", run: ["/bin/sh", "-c", "echo ready"], inputs: ["Tuist.swift"] }],
+    }),
+    "bin/tuist": '#!/bin/sh\necho "$@" >> "$TUIST_CALLS"\n',
+  });
+  chmodSync(join(repo, "bin/tuist"), 0o755);
+  const home = scratch();
+  const calls = join(home, "tuist-calls");
+  const env = { PATH: `${join(repo, "bin")}:${process.env.PATH}`, TUIST_CALLS: calls };
+
+  const nested = await cli(["run", "--", "true"], {
+    cwd: join(repo, "Packages/Example/Sources"),
+    home,
+    env,
+  });
+  expect(nested.code, nested.stderr).toBe(0);
+  expect(nested.stderr).toContain("xcslot: custom setup");
+  expect(nested.stderr).toContain("ready");
+  expect(existsSync(calls)).toBe(false);
+
+  const root = await cli(["run", "--", "true"], { cwd: repo, home, env });
+  expect(root.code, root.stderr).toBe(0);
+  expect(readFileSync(calls, "utf8")).toBe("install\ngenerate --no-open\n");
+});
