@@ -273,6 +273,28 @@ test("a prepare step runs when its inputs change, and unchanged generated files 
   expect(failed._unsafeUnwrapErr().details).toEqual({ step: "broken", exitCode: 3 });
 });
 
+test("a prepare step whose outputs are node_modules or a path does not run again while its inputs are unchanged", async () => {
+  const root = scratch();
+  write(root, { "package.json": "{}" });
+  const step = (name: string, outputs: string[], files: Record<string, string>): [PrepareStep, () => void] => [
+    { name, argv: [name], cwd: root, inputs: [join(root, "package.json")], outputs },
+    () => write(root, files),
+  ];
+  const steps = [
+    step("install", ["node_modules"], { "node_modules/react/index.js": "x" }),
+    step("prebuild", ["apps/mobile/ios"], { "apps/mobile/ios/App.xcodeproj/project.pbxproj": "y" }),
+  ];
+  const run = async (argv: readonly string[]) => {
+    steps.find(([s]) => s.name === argv[0])?.[1]();
+    return 0;
+  };
+  const state = emptyState();
+  const log = { write: () => {} };
+  const all = steps.map(([s]) => s);
+  expect((await prepare(all, state, run, log))._unsafeUnwrap()).toEqual(["install", "prebuild"]);
+  expect((await prepare(all, state, run, log))._unsafeUnwrap()).toEqual([]);
+});
+
 test("housekeeping removes slots of deleted repositories and idle extra slots, never a held one", () => {
   const root = join(scratch(), "slots");
   const repo = makeRepo({ "A.swift": "a" });

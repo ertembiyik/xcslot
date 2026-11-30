@@ -17,7 +17,7 @@ export interface PrepareStep {
   readonly inputs: readonly string[];
   /** Extra text folded into the key, such as the list of source files a generator globs. */
   readonly salt?: string;
-  /** Names of generated directories under `cwd`; a step whose outputs are all missing runs again. */
+  /** Generated directories under `cwd`, as names or paths from `cwd`; a step whose outputs are all missing or empty runs again. */
   readonly outputs: readonly string[];
   /** Paths that must exist for the step to count as done. */
   readonly requires?: readonly string[];
@@ -36,24 +36,33 @@ export function keyOf(step: PrepareStep): string {
   return hash.digest("hex");
 }
 
-/** Files inside generated directories, found a few levels down without entering fetched or hidden trees. */
-export function generatedFiles(cwd: string, outputs: readonly string[]): string[] {
-  const globs = outputs.map((pattern) => new Bun.Glob(pattern));
+/**
+ * Generated directories under `cwd`, a few levels down. A pattern with a slash matches the path from `cwd`, one
+ * without matches a directory's name. Hidden and `node_modules` trees are entered only when a pattern names them.
+ */
+export function generatedDirs(cwd: string, outputs: readonly string[]): string[] {
+  const globs = outputs.map((pattern) => ({ glob: new Bun.Glob(pattern), byPath: pattern.includes("/") }));
   const found: string[] = [];
-  const walk = (dir: string, depth: number) => {
+  const walk = (dir: string, rel: string, depth: number) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      if (!entry.isDirectory()) continue;
       const path = join(dir, entry.name);
-      if (globs.some((glob) => glob.match(entry.name))) {
-        for (const file of readdirSync(path, { recursive: true, withFileTypes: true })) {
-          if (file.isFile()) found.push(join(file.parentPath, file.name));
-        }
-      } else if (depth < 4) walk(path, depth + 1);
+      const relPath = rel ? `${rel}/${entry.name}` : entry.name;
+      if (globs.some(({ glob, byPath }) => glob.match(byPath ? relPath : entry.name))) found.push(path);
+      else if (depth < 4 && !entry.name.startsWith(".") && entry.name !== "node_modules")
+        walk(path, relPath, depth + 1);
     }
   };
-  if (outputs.length > 0 && existsSync(cwd)) walk(cwd, 0);
+  if (outputs.length > 0 && existsSync(cwd)) walk(cwd, "", 0);
   return found;
 }
+
+const filesIn = (dirs: readonly string[]) =>
+  dirs.flatMap((dir) =>
+    readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((file) => file.isFile())
+      .map((file) => join(file.parentPath, file.name)),
+  );
 
 export type RunStep = (argv: readonly string[], cwd: string) => Promise<number>;
 
@@ -66,11 +75,14 @@ export async function prepare(
 ): Promise<Result<string[], XcslotError>> {
   const ran: string[] = [];
   for (const step of steps) {
-    const before = generatedFiles(step.cwd, step.outputs);
-    const present = (step.outputs.length === 0 || before.length > 0) && (step.requires ?? []).every(existsSync);
+    const dirs = generatedDirs(step.cwd, step.outputs);
+    const generated = step.outputs.length === 0 || dirs.some((dir) => readdirSync(dir).length > 0);
+    const present = generated && (step.requires ?? []).every(existsSync);
     // A step after one that just ran runs too: what it reads may be what that step produced.
     const given = keyOf(step);
     if (ran.length === 0 && state.prepared[step.name]?.includes(given) && present) continue;
+    // Listed only when the step runs: an output such as node_modules holds many files.
+    const before = filesIn(dirs);
     const snapshot = new Map(
       before.map((path) => {
         const stats = lstatSync(path);

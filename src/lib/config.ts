@@ -23,7 +23,7 @@ const prepareStepSchema = z.strictObject({
   run: z.array(z.string().min(1)).min(1),
   /** Git pathspecs of the files whose content decides whether the step runs again. */
   inputs: z.array(z.string().min(1)).min(1),
-  /** Names of generated directories; files in them rewritten with identical content keep their old mtime. */
+  /** Generated directories, as names or paths from the root; files rewritten with identical content keep their old mtime. */
   outputs: z.array(z.string().min(1)).default([]),
 });
 

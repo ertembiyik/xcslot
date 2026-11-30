@@ -30,7 +30,8 @@ In the repository root, all keys optional:
 ```
 
 - **`prepare`** lists commands to run in the slot before the build. A step runs again when one of its `inputs`
-  changes or its `outputs` are missing.
+  changes or its `outputs` are missing. An output is a directory: a name such as `ios` or `*.xcodeproj` matches
+  it a few levels down, and a path such as `apps/mobile/ios` matches from the repository root.
 - **`sync.includeIgnored`** names files that git ignores but the build needs, such as a local `.xcconfig`
   with secrets. The default is `["*.xcconfig"]`. Tracked files and untracked files that git does not ignore
   are always mirrored.
