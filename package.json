@@ -27,7 +27,7 @@
   "devDependencies": {
     "@types/bun": "^1.4.4",
     "husky": "^9.1.7",
-    "lint-config": "github:ertembiyik/lint-config#v0.1.1",
+    "lint-config": "github:ertembiyik/lint-config#v0.1.2",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2008"
   }
