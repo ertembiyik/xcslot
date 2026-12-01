@@ -13,7 +13,7 @@
       "devDependencies": {
         "@types/bun": "^1.4.4",
         "husky": "^9.1.7",
-        "lint-config": "github:ertembiyik/lint-config#v0.1.0",
+        "lint-config": "github:ertembiyik/lint-config#v0.1.1",
         "oxlint": "^1.95.0",
         "oxlint-tsgolint": "^7.0.2008",
       },
@@ -84,7 +84,7 @@
 
     "husky": ["husky@9.1.7", "", { "bin": { "husky": "bin.js" } }, "sha512-5gs5ytaNjBrh5Ow3zrvdUUY+0VxIuWVL4i9irt6friV+BqdCfmV11CQTWMiBYWHbXhco+J1kHfTOUkePhCDvMA=="],
 
-    "lint-config": ["lint-config@github:ertembiyik/lint-config#37f973b", { "peerDependencies": { "oxlint": "^1.95.0", "oxlint-tsgolint": "^7.0.2008" }, "optionalPeers": ["oxlint", "oxlint-tsgolint"] }, "ertembiyik-lint-config-37f973b", "sha512-9s17EH25KE/jZB7/n0mhH4sQw5zfEsYcOMwg9waZMzMlZIfXqQqv71ypA/MDfWLZ7CduRrFtJYJWEjXkkMay2g=="],
+    "lint-config": ["lint-config@github:ertembiyik/lint-config#99dae8b", { "peerDependencies": { "oxlint": "^1.95.0", "oxlint-tsgolint": "^7.0.2008" }, "optionalPeers": ["oxlint", "oxlint-tsgolint"] }, "ertembiyik-lint-config-99dae8b", "sha512-XEU23lLgXP6YcUIW8v34d5WPRensu9+5alZ9RGAZg2R8JKDInf1QnnWQg23y4JzCFopjZbr6z5q+VycaL5VIGg=="],
 
     "neverthrow": ["neverthrow@8.2.0", "", { "optionalDependencies": { "@rollup/rollup-linux-x64-gnu": "^4.24.0" } }, "sha512-kOCT/1MCPAxY5iUV3wytNFUMUolzuwd/VF/1KCx7kf6CutrOsTie+84zTGTpgQycjvfLdBBdvBvFLqFD2c0wkQ=="],
 
