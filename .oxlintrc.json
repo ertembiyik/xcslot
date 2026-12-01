@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/lint-config/oxlint/base.json"],
+  "rules": {
+    // One-line guard returns are this codebase's style (143 sites); braces would only add lines.
+    "curly": "off"
+  },
+  "overrides": [
+    {
+      "files": ["test/**/*.ts"],
+      "rules": {
+        // Tests assert the shape of parsed output and of indexed fixtures; a wrong cast fails the test anyway.
+        "typescript/no-unsafe-type-assertion": "off",
+        // A fixture builder reads best next to the one test that uses it.
+        "unicorn/consistent-function-scoping": "off"
+      }
+    }
+  ]
+}

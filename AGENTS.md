@@ -9,7 +9,8 @@ this file is what you need to change the code. `CLAUDE.md` is a symlink to it.
 
 ```sh
 bun install                         # also wires the git hooks (husky)
-bun run verify                      # format check, types, reference tables, fast tests; the pre-push hook runs it
+bun run verify                      # format check, types, lint, reference tables, fast tests; the pre-push hook runs it
+bun run lint                        # oxlint with the shared rules from ertembiyik/lint-config; `bunx oxlint --fix` applies safe fixes
 bun run xcslot -- <args>            # the CLI from source
 XCSLOT_E2E=1 bun test test/e2e.test.ts   # real xcodebuild on a generated Swift package; macOS, about 10 s warm
 bun fmt                             # format
@@ -18,7 +19,8 @@ bun run build                       # standalone binaries in dist/
 bun run art                         # re-render the header, chart and chips from scripts/art/*.html (needs Chrome and Apple's bezel)
 ```
 
-Use bun for everything. `bun lint` joins `verify` when Bun 1.4.6 is stable; it is not in 1.4.5.
+Use bun for everything. Lint rules come from `lint-config/oxlint/base.json`; `.oxlintrc.json` holds this repo's
+exceptions, each with its reason. Suppress a single line with `// oxlint-disable-next-line <rule> -- <reason>`.
 
 ## The invariants
 

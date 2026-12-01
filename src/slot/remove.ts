@@ -9,9 +9,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { logsDir, repoRecordPath, type SlotPaths, slotPaths } from "../lib/layout.ts";
+import { logsDir, repoRecordPath, slotPaths } from "../lib/layout.ts";
+import type { SlotPaths } from "../lib/layout.ts";
 import { exec } from "../lib/proc.ts";
-import { type LockEnv, tryLock } from "./lock.ts";
+import { tryLock } from "./lock.ts";
+import type { LockEnv } from "./lock.ts";
 import { readState, repoRecordSchema } from "./state.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,7 +27,7 @@ export const mainOf = (repoDir: string): string | undefined => {
   }
 };
 
-export const slotNumbers = (repoDir: string): number[] =>
+export const slotNumbers = (repoDir: string): Array<number> =>
   existsSync(repoDir)
     ? readdirSync(repoDir)
         .filter((name) => /^\d+$/.test(name))
@@ -33,7 +35,7 @@ export const slotNumbers = (repoDir: string): number[] =>
         .sort((a, b) => a - b)
     : [];
 
-export const repoDirs = (root: string): string[] =>
+export const repoDirs = (root: string): Array<string> =>
   existsSync(root)
     ? readdirSync(root, { withFileTypes: true })
         .filter((entry) => entry.isDirectory() && existsSync(repoRecordPath(join(root, entry.name))))
@@ -65,8 +67,8 @@ export function rotateLogs(repoDir: string, keep = LOGS_KEPT): void {
 }
 
 export interface Swept {
-  readonly orphanedRepos: string[];
-  readonly expiredSlots: string[];
+  readonly orphanedRepos: Array<string>;
+  readonly expiredSlots: Array<string>;
 }
 
 /**

@@ -10,10 +10,10 @@ interface JsonSchema {
   description?: string;
   properties?: Record<string, JsonSchema>;
   items?: JsonSchema;
-  required?: string[];
+  required?: Array<string>;
 }
 
-function rows(schema: JsonSchema, prefix = ""): string[] {
+function rows(schema: JsonSchema, prefix = ""): Array<string> {
   return Object.entries(schema.properties ?? {}).flatMap(([name, field]) => {
     const path = `${prefix}${name}`;
     const element = field.type === "array" ? field.items : undefined;
@@ -27,9 +27,9 @@ function rows(schema: JsonSchema, prefix = ""): string[] {
 export function render(reference: string): string {
   let text = reference;
   for (const [command, schema] of Object.entries(documentedOutputs)) {
-    const table = ["| Field | Type | Meaning |", "|---|---|---|", ...rows(z.toJSONSchema(schema) as JsonSchema)].join(
-      "\n",
-    );
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the documented outputs are plain zod objects, so their JSON Schema uses only these fields
+    const json = z.toJSONSchema(schema) as JsonSchema;
+    const table = ["| Field | Type | Meaning |", "|---|---|---|", ...rows(json)].join("\n");
     const start = `<!-- output:${command} -->`;
     const end = `<!-- /output:${command} -->`;
     const from = text.indexOf(start);
@@ -52,7 +52,7 @@ if (import.meta.main) {
   const fresh = render(current);
   if (process.argv.includes("--check")) {
     if (fresh !== current) {
-      console.error(`${REFERENCE} output tables are stale: run \`bun scripts/docs.ts\``);
+      process.stderr.write(`${REFERENCE} output tables are stale: run \`bun scripts/docs.ts\`\n`);
       process.exit(1);
     }
   } else writeFileSync(REFERENCE, fresh);

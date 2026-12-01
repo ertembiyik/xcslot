@@ -8,7 +8,7 @@ import { addWorktree, cli, headOf, lastJson, makeRepo, scratch, sh, write } from
 interface Envelope {
   ok: boolean;
   data?: Record<string, unknown>;
-  error?: { code: string; message: string; next?: { command: string }[]; details?: Record<string, unknown> };
+  error?: { code: string; message: string; next?: Array<{ command: string }>; details?: Record<string, unknown> };
 }
 const envelope = (text: string) => lastJson(text) as Envelope;
 
@@ -149,7 +149,7 @@ test("git variables exported by a hook point neither xcslot nor the wrapped comm
   expect(sh(bystander, "git", "status", "--porcelain")).toBe("");
 });
 
-const gitAs = (cwd: string, ...args: string[]) =>
+const gitAs = (cwd: string, ...args: Array<string>) =>
   sh(
     cwd,
     "git",
@@ -309,7 +309,7 @@ test("when every slot is busy the command says who holds them and fails with slo
   write(home, { "config.json": JSON.stringify({ slots: 1 }) });
   const worktree = addWorktree(repo, "one");
   const holder = cli(["run", "--", "sleep", "3"], { cwd: worktree, home });
-  await new Promise((resolve) => setTimeout(resolve, 1200));
+  await Bun.sleep(1200);
 
   const blocked = await cli(["run", "--no-wait", "--", "true"], { cwd: addWorktree(repo, "two"), home });
   expect(blocked.code).toBe(110);
@@ -328,7 +328,7 @@ test("a build past maxConcurrent waits for a permit, unless --slots asks for tha
   const home = scratch();
   write(home, { "config.json": JSON.stringify({ slots: 2, maxConcurrent: 1 }) });
   const holder = cli(["run", "--", "sleep", "3"], { cwd: addWorktree(repo, "one"), home });
-  await new Promise((resolve) => setTimeout(resolve, 1200));
+  await Bun.sleep(1200);
 
   const capped = await cli(["run", "--no-wait", "--", "true"], { cwd: addWorktree(repo, "two"), home });
   expect(capped.code).toBe(110);
@@ -372,10 +372,10 @@ test("the skill installs where asked, and every command it shows exists with the
   expect(readFileSync(join(home, "skills/xcslot/SKILL.md"), "utf8")).toBe(skill);
   expect((await cli(["skill"], { cwd: home, home })).stdout).toBe(skill);
 
-  const catalog = envelope((await cli(["commands"], { cwd: home, home })).stdout).data?.commands as {
+  const catalog = envelope((await cli(["commands"], { cwd: home, home })).stdout).data?.commands as Array<{
     command: string;
-    options: { flags: string }[];
-  }[];
+    options: Array<{ flags: string }>;
+  }>;
   const examples = [...skill.matchAll(/```bash\n([\s\S]*?)```/g)].flatMap((block) =>
     (block[1] ?? "").trim().split("\n"),
   );

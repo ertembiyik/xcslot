@@ -10,14 +10,16 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { failure, type XcslotError } from "../lib/errors.ts";
+import { failure } from "../lib/errors.ts";
+import type { XcslotError } from "../lib/errors.ts";
 import { exec } from "../lib/proc.ts";
-import { err, ok, type Result } from "../lib/result.ts";
+import { err, ok } from "../lib/result.ts";
+import type { Result } from "../lib/result.ts";
 import { PRODUCTS_MARKER } from "../slot/sync.ts";
 import { spellings } from "./output-map.ts";
 
 const BUNDLE = /\.(app|appex|framework|xctest)$/;
-const MACH_O_MAGIC = new Set([0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca]);
+const MACH_O_MAGIC = new Set([0xfe_ed_fa_cf, 0xcf_fa_ed_fe, 0xca_fe_ba_be, 0xbe_ba_fe_ca]);
 
 function isMachO(path: string): boolean {
   const header = Buffer.alloc(4);
@@ -34,7 +36,7 @@ function isMachO(path: string): boolean {
  * bundle (flat, or laid out as on macOS) the executable plus, in Debug builds, the `*.debug.dylib` that holds
  * the code.
  */
-export function debuggableBinaries(products: string): string[] {
+export function debuggableBinaries(products: string): Array<string> {
   const found = new Set<string>();
   const machOIn = (dir: string) => {
     for (const file of readdirSync(dir, { withFileTypes: true })) {
@@ -99,7 +101,7 @@ export async function embedDebugSymbols(products: string, slotSrc: string, workt
         return false;
       }
       const uuids = exec(["dwarfdump", "--uuid", dsym]).match(
-        (out) => [...out.stdout.matchAll(/^UUID: ([0-9A-F-]+) /gm)].map((match) => match[1] as string),
+        (out) => [...out.stdout.matchAll(/^UUID: ([0-9A-F-]+) /gm)].flatMap((match) => match[1] ?? []),
         () => [],
       );
       for (const uuid of uuids) {

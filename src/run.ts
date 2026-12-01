@@ -1,10 +1,13 @@
 import { Command, CommanderError } from "@commander-js/extra-typings";
 import { registerMisc } from "./commands/misc.ts";
-import { type PassthroughOptions, runInSlot, type Wrapped } from "./commands/passthrough.ts";
+import { runInSlot } from "./commands/passthrough.ts";
+import type { PassthroughOptions, Wrapped } from "./commands/passthrough.ts";
 import { registerSlots } from "./commands/slots.ts";
 import type { Deps } from "./context.ts";
-import { describe, type Finish } from "./define-command.ts";
-import { exitCodes, failure, type XcslotError } from "./lib/errors.ts";
+import { describe } from "./define-command.ts";
+import type { Finish } from "./define-command.ts";
+import { exitCodes, failure } from "./lib/errors.ts";
+import type { XcslotError } from "./lib/errors.ts";
 import { nextCommand } from "./lib/next.ts";
 import { chooseMode, writeFailure, writeSuccess } from "./lib/output.ts";
 
@@ -20,13 +23,12 @@ const OWN_VALUE_OPTIONS = new Set(["--products-to", "--wait", "--slots", "--from
  * single-dashed. Everything from the first word that is not ours goes to the wrapped command untouched, so a
  * `--` is put in front of it before the parser can read `-scheme` as a cluster of short flags.
  */
-export function splitWrapped(argv: readonly string[]): string[] {
+export function splitWrapped(argv: ReadonlyArray<string>): Array<string> {
   const at = argv.findIndex((word) => !word.startsWith("-"));
   const command = argv[at];
   if (command === undefined || !WRAPPED.has(command)) return [...argv];
   let end = at + 1;
-  while (end < argv.length) {
-    const word = argv[end] as string;
+  for (let word = argv[end]; word !== undefined; word = argv[end]) {
     if (word === "--") return [...argv];
     if (!word.startsWith("--")) break;
     end += OWN_VALUE_OPTIONS.has(word) ? 2 : 1;
@@ -63,7 +65,7 @@ export function createProgram(deps: Deps, state: RunState): Command {
     writeSuccess(mode(), deps.stdout, result.value, render);
   };
 
-  const wrap = (wrapped: Wrapped, description: string, examples: string[]) =>
+  const wrap = (wrapped: Wrapped, description: string, examples: Array<string>) =>
     describe(
       program
         .command(wrapped)
@@ -126,7 +128,7 @@ export function createProgram(deps: Deps, state: RunState): Command {
 }
 
 /** Runs the CLI and returns its exit code; it never calls `process.exit`, so output always drains. */
-export async function run(argv: readonly string[], deps: Deps): Promise<number> {
+export async function run(argv: ReadonlyArray<string>, deps: Deps): Promise<number> {
   const state: RunState = { exitCode: 0 };
   const program = createProgram(deps, state);
   const mode = chooseMode({ json: argv.includes("--json") }, deps.stdoutIsTTY);

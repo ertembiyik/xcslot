@@ -1,26 +1,28 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { failure, type XcslotError } from "../lib/errors.ts";
+import { failure } from "../lib/errors.ts";
+import type { XcslotError } from "../lib/errors.ts";
 import type { Writer } from "../lib/output.ts";
-import { err, ok, type Result } from "../lib/result.ts";
+import { err, ok } from "../lib/result.ts";
+import type { Result } from "../lib/result.ts";
 import type { SlotState } from "./state.ts";
 import { restoreMtimes } from "./sync.ts";
 
 /** A command that must run in the slot before the build when its inputs changed, such as `tuist generate`. */
 export interface PrepareStep {
   readonly name: string;
-  readonly argv: readonly string[];
+  readonly argv: ReadonlyArray<string>;
   /** Absolute directory in the slot to run in. */
   readonly cwd: string;
   /** Absolute paths whose content decides whether the step runs again. */
-  readonly inputs: readonly string[];
+  readonly inputs: ReadonlyArray<string>;
   /** Extra text folded into the key, such as the list of source files a generator globs. */
   readonly salt?: string;
   /** Generated directories under `cwd`, as names or paths from `cwd`; a step whose outputs are all missing or empty runs again. */
-  readonly outputs: readonly string[];
+  readonly outputs: ReadonlyArray<string>;
   /** Paths that must exist for the step to count as done. */
-  readonly requires?: readonly string[];
+  readonly requires?: ReadonlyArray<string>;
 }
 
 const hashFile = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -40,9 +42,9 @@ export function keyOf(step: PrepareStep): string {
  * Generated directories under `cwd`, a few levels down. A pattern with a slash matches the path from `cwd`, one
  * without matches a directory's name. Hidden and `node_modules` trees are entered only when a pattern names them.
  */
-export function generatedDirs(cwd: string, outputs: readonly string[]): string[] {
+export function generatedDirs(cwd: string, outputs: ReadonlyArray<string>): Array<string> {
   const globs = outputs.map((pattern) => ({ glob: new Bun.Glob(pattern), byPath: pattern.includes("/") }));
-  const found: string[] = [];
+  const found: Array<string> = [];
   const walk = (dir: string, rel: string, depth: number) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
@@ -57,23 +59,23 @@ export function generatedDirs(cwd: string, outputs: readonly string[]): string[]
   return found;
 }
 
-const filesIn = (dirs: readonly string[]) =>
+const filesIn = (dirs: ReadonlyArray<string>) =>
   dirs.flatMap((dir) =>
     readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((file) => file.isFile())
       .map((file) => join(file.parentPath, file.name)),
   );
 
-export type RunStep = (argv: readonly string[], cwd: string) => Promise<number>;
+export type RunStep = (argv: ReadonlyArray<string>, cwd: string) => Promise<number>;
 
 /** Runs each step whose inputs changed since it last ran in this slot. */
 export async function prepare(
-  steps: readonly PrepareStep[],
+  steps: ReadonlyArray<PrepareStep>,
   state: SlotState,
   run: RunStep,
   log: Writer,
-): Promise<Result<string[], XcslotError>> {
-  const ran: string[] = [];
+): Promise<Result<Array<string>, XcslotError>> {
+  const ran: Array<string> = [];
   for (const step of steps) {
     const dirs = generatedDirs(step.cwd, step.outputs);
     const generated = step.outputs.length === 0 || dirs.some((dir) => readdirSync(dir).length > 0);

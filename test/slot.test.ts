@@ -14,7 +14,8 @@ import { join } from "node:path";
 import { slotPaths } from "../src/lib/layout.ts";
 import { systemProcesses } from "../src/lib/proc.ts";
 import { holderOf, tryLock, tryPermit, unlock } from "../src/slot/lock.ts";
-import { type PrepareStep, prepare } from "../src/slot/prepare.ts";
+import { prepare } from "../src/slot/prepare.ts";
+import type { PrepareStep } from "../src/slot/prepare.ts";
 import { removeSlot, rotateLogs, sweep } from "../src/slot/remove.ts";
 import { emptyState, readState, writeState } from "../src/slot/state.ts";
 import { syncInto, writeBack } from "../src/slot/sync.ts";
@@ -240,7 +241,7 @@ test("files a command wrote in the slot return to the worktree; a file both side
 test("a prepare step runs when its inputs change, and unchanged generated files keep their mtime", async () => {
   const root = scratch();
   write(root, { "project.yml": "v1" });
-  const runs: string[] = [];
+  const runs: Array<string> = [];
   const step: PrepareStep = {
     name: "generate",
     argv: ["gen"],
@@ -276,7 +277,7 @@ test("a prepare step runs when its inputs change, and unchanged generated files 
 test("a prepare step whose outputs are node_modules or a path does not run again while its inputs are unchanged", async () => {
   const root = scratch();
   write(root, { "package.json": "{}" });
-  const step = (name: string, outputs: string[], files: Record<string, string>): [PrepareStep, () => void] => [
+  const step = (name: string, outputs: Array<string>, files: Record<string, string>): [PrepareStep, () => void] => [
     { name, argv: [name], cwd: root, inputs: [join(root, "package.json")], outputs },
     () => write(root, files),
   ];
@@ -284,7 +285,7 @@ test("a prepare step whose outputs are node_modules or a path does not run again
     step("install", ["node_modules"], { "node_modules/react/index.js": "x" }),
     step("prebuild", ["apps/mobile/ios"], { "apps/mobile/ios/App.xcodeproj/project.pbxproj": "y" }),
   ];
-  const run = async (argv: readonly string[]) => {
+  const run = async (argv: ReadonlyArray<string>) => {
     steps.find(([s]) => s.name === argv[0])?.[1]();
     return 0;
   };

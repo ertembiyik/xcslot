@@ -3,11 +3,12 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Deps } from "../src/context.ts";
-import { type ProcessTable, systemProcesses, withoutGitRepositoryEnv } from "../src/lib/proc.ts";
+import { systemProcesses, withoutGitRepositoryEnv } from "../src/lib/proc.ts";
+import type { ProcessTable } from "../src/lib/proc.ts";
 import { run } from "../src/run.ts";
 import type { LockEnv } from "../src/slot/lock.ts";
 
-const created: string[] = [];
+const created: Array<string> = [];
 afterEach(() => {
   for (const dir of created.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -19,7 +20,7 @@ export function scratch(): string {
   return dir;
 }
 
-export function sh(cwd: string, ...argv: string[]): string {
+export function sh(cwd: string, ...argv: Array<string>): string {
   const done = Bun.spawnSync(argv, { cwd, env: withoutGitRepositoryEnv(process.env), stdout: "pipe", stderr: "pipe" });
   if (done.exitCode !== 0) throw new Error(`${argv.join(" ")}: ${done.stderr.toString()}`);
   return done.stdout.toString();
@@ -32,7 +33,7 @@ export function write(root: string, files: Readonly<Record<string, string>>): vo
   }
 }
 
-const git = (cwd: string, ...args: string[]) =>
+const git = (cwd: string, ...args: Array<string>) =>
   sh(
     cwd,
     "git",
@@ -87,9 +88,9 @@ export interface CliSetup {
 }
 
 /** Runs the CLI in-process against a private slots root and config. */
-export async function cli(argv: readonly string[], setup: CliSetup): Promise<CliResult> {
-  const stdout: Buffer[] = [];
-  const stderr: Buffer[] = [];
+export async function cli(argv: ReadonlyArray<string>, setup: CliSetup): Promise<CliResult> {
+  const stdout: Array<Buffer> = [];
+  const stderr: Array<Buffer> = [];
   const deps: Deps = {
     stdout: { write: (chunk) => void stdout.push(Buffer.from(chunk)) },
     stderr: { write: (chunk) => void stderr.push(Buffer.from(chunk)) },
@@ -107,7 +108,7 @@ export async function cli(argv: readonly string[], setup: CliSetup): Promise<Cli
     pid: process.pid,
     processes: systemProcesses,
     now: () => Date.now(),
-    sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+    sleep: (milliseconds) => Bun.sleep(milliseconds),
   };
   const code = await run(argv, deps);
   const stdoutBytes = Buffer.concat(stdout);

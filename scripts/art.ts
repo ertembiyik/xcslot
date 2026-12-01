@@ -2,6 +2,11 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { z } from "zod";
+
+const Chips = z.array(z.object({ file: z.string(), svg: z.string() }));
+const unescape = (text: string) =>
+  text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
 
 // Apple's license lets the bezel be drawn into mock-ups, not redistributed, so it stays out of git.
 if (!existsSync("scripts/art/bezel.png")) {
@@ -48,10 +53,8 @@ try {
   );
   const json = dumped.stdout.toString().match(/<pre id="out">([^<]*)<\/pre>/)?.[1];
   if (dumped.exitCode !== 0 || json === undefined) throw new Error("Chrome did not render scripts/art/chips.html");
-  const unescape = (text: string) =>
-    text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
   mkdirSync(".github/assets/chips", { recursive: true });
-  for (const chip of JSON.parse(unescape(json)) as { file: string; svg: string }[]) {
+  for (const chip of Chips.parse(JSON.parse(unescape(json)))) {
     writeFileSync(`.github/assets/chips/${chip.file}.svg`, chip.svg);
   }
 } finally {

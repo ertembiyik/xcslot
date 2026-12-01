@@ -11,7 +11,8 @@
   },
   "scripts": {
     "xcslot": "bun src/bin.ts",
-    "verify": "bun fmt --check && bun check && bun scripts/docs.ts --check && bun test",
+    "verify": "bun fmt --check && bun check && bun run lint && bun scripts/docs.ts --check && bun test",
+    "lint": "oxlint",
     "docs": "bun scripts/docs.ts",
     "build": "bun scripts/build.ts",
     "art": "bun scripts/art.ts",
@@ -25,6 +26,9 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",
-    "husky": "^9.1.7"
+    "husky": "^9.1.7",
+    "lint-config": "github:ertembiyik/lint-config#v0.1.0",
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2008"
   }
 }

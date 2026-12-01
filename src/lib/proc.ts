@@ -1,5 +1,7 @@
-import { failure, type XcslotError } from "./errors.ts";
-import { err, ok, type Result } from "./result.ts";
+import { failure, systemErrorCode } from "./errors.ts";
+import type { XcslotError } from "./errors.ts";
+import { err, ok } from "./result.ts";
+import type { Result } from "./result.ts";
 
 export interface Completed {
   readonly code: number;
@@ -67,7 +69,7 @@ export function slotCommandEnv(env: Readonly<Record<string, string | undefined>>
 }
 
 /** Runs a short helper command to completion; a missing executable is `tool_missing`, not an exception. */
-export function exec(argv: readonly string[], cwd?: string): Result<Completed, XcslotError> {
+export function exec(argv: ReadonlyArray<string>, cwd?: string): Result<Completed, XcslotError> {
   try {
     const done = Bun.spawnSync([...argv], {
       ...(cwd !== undefined && { cwd }),
@@ -85,7 +87,7 @@ export function exec(argv: readonly string[], cwd?: string): Result<Completed, X
   }
 }
 
-export function git(cwd: string, ...args: string[]): Result<string, XcslotError> {
+export function git(cwd: string, ...args: Array<string>): Result<string, XcslotError> {
   return exec(["git", ...args], cwd).andThen((done) =>
     done.code === 0
       ? ok(done.stdout)
@@ -93,7 +95,7 @@ export function git(cwd: string, ...args: string[]): Result<string, XcslotError>
   );
 }
 
-export function gitList(cwd: string, ...args: string[]): Result<string[], XcslotError> {
+export function gitList(cwd: string, ...args: Array<string>): Result<Array<string>, XcslotError> {
   const [sub, ...rest] = args;
   return git(cwd, sub ?? "ls-files", "-z", ...rest).map((out) => out.split("\0").filter(Boolean));
 }
@@ -109,10 +111,10 @@ function psStart(pid: number, env: Record<string, string | undefined>): string |
   try {
     process.kill(pid, 0);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EPERM") return undefined;
+    if (systemErrorCode(error) !== "EPERM") return undefined;
   }
   const done = Bun.spawnSync(["ps", "-o", "lstart=", "-p", String(pid)], { env, stdout: "pipe", stderr: "ignore" });
-  const started = done.stdout.toString().trim().replace(/\s+/g, " ");
+  const started = done.stdout.toString().trim().replaceAll(/\s+/g, " ");
   return done.exitCode === 0 && started ? started : undefined;
 }
 

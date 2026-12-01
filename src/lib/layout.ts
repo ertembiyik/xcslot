@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
-import { failure, type XcslotError } from "./errors.ts";
+import { failure } from "./errors.ts";
+import type { XcslotError } from "./errors.ts";
 import { git } from "./proc.ts";
-import { err, type Result } from "./result.ts";
+import { err } from "./result.ts";
+import type { Result } from "./result.ts";
 
 export type Env = Readonly<Record<string, string | undefined>>;
 

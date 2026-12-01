@@ -5,9 +5,9 @@ import type { Result } from "./lib/result.ts";
 
 /** Facts about a command that its help text and `xcslot commands` are both built from. */
 export interface CommandMeta {
-  readonly examples: readonly string[];
+  readonly examples: ReadonlyArray<string>;
   /** Expected failures. Parse failures and bugs are added for every command. */
-  readonly errors: readonly ErrorCode[];
+  readonly errors: ReadonlyArray<ErrorCode>;
   /** Deletes something; needs `--yes`. */
   readonly destructive?: boolean;
   /** Passes its arguments to another program, whose output and exit code it hands through. */
