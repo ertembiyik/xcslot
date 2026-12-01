@@ -51,7 +51,7 @@ test("every error a command declares is a known code, and every command is in th
       "xcodebuild",
     ].sort(),
   );
-  for (const entry of entries) for (const code of entry.errors) expect(errorCodes as string[]).toContain(code);
+  for (const entry of entries) for (const code of entry.errors) expect(errorCodes as Array<string>).toContain(code);
   for (const entry of entries) expect(entry.examples.length).toBeGreaterThan(0);
 });
 
@@ -124,14 +124,14 @@ test("output paths point at the worktree, except for files that exist only in th
 
   const encoder = new TextEncoder();
   const chunks = ["one /s/1/s", "rc/A.swift:1\ntwo", " end"].map((text) => encoder.encode(text));
-  const written: Uint8Array[] = [];
+  const written: Array<Uint8Array> = [];
   await pumpLines(new Blob(chunks.map((chunk) => chunk.slice())).stream(), map, (chunk) => void written.push(chunk));
   expect(Buffer.concat(written).toString()).toBe("one /w/app/A.swift:1\ntwo end");
 
   const inWorktree = new Set(["/w/app/My App/View.swift", "/w/app/A.swift", "/w/app/B.swift"]);
   const spaced = createPathMapper("/s/1/src", "/w/app", (path) => inWorktree.has(path));
   expect(spaced("/s/1/src/My App/View.swift:3:1: error: e")).toBe("/w/app/My App/View.swift:3:1: error: e");
-  expect(spaced("\x1b[1m/s/1/src/A.swift:1:1: \x1b[0m")).toBe("\x1b[1m/w/app/A.swift:1:1: \x1b[0m");
+  expect(spaced("\u001b[1m/s/1/src/A.swift:1:1: \u001b[0m")).toBe("\u001b[1m/w/app/A.swift:1:1: \u001b[0m");
   expect(spaced("open file:///s/1/src/A.swift")).toBe("open file:///w/app/A.swift");
   expect(spaced("(/s/1/src/A.swift) and /s/1/src/B.swift here")).toBe("(/w/app/A.swift) and /w/app/B.swift here");
   expect(spaced("/s/1/src/Gen Only.swift:1: e")).toBe("/s/1/src/Gen Only.swift:1: e");
@@ -148,7 +148,7 @@ test("output paths point at the worktree, except for files that exist only in th
   expect(looks).toBeLessThan(10);
 
   const binary = Uint8Array.from([0xff, 0xfe, 0x00, 0x0a, 0x80, 0xc3]);
-  const passed: Uint8Array[] = [];
+  const passed: Array<Uint8Array> = [];
   await pumpLines(new Blob([binary]).stream(), spaced, (chunk) => void passed.push(chunk));
   expect(Buffer.concat(passed)).toEqual(Buffer.from(binary));
 });

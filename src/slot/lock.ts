@@ -115,8 +115,8 @@ export function tryPermit(permits: string, max: number, label: string, env: Lock
   return undefined;
 }
 
-export function permitHolders(permits: string, max: number, env: LockEnv): Owner[] {
-  const holders: Owner[] = [];
+export function permitHolders(permits: string, max: number, env: LockEnv): Array<Owner> {
+  const holders: Array<Owner> = [];
   for (let i = 1; i <= max; i++) {
     const owner = holderOf(permitPath(permits, i), env);
     if (owner) holders.push(owner);

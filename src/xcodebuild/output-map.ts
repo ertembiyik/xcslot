@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRegExp = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 // macOS reaches /var, /tmp and /etc through /private, and tools print either form of the same path.
 export const spellings = (path: string) => [...new Set([path, path.replace(/^\/private(?=\/(var|tmp|etc)\/)/, "")])];
@@ -8,7 +8,7 @@ export const spellings = (path: string) => [...new Set([path, path.replace(/^\/p
 export interface LineMapper {
   (line: string): string;
   /** Text a line must contain to be worth mapping; other lines pass through as bytes. */
-  readonly needles: readonly string[];
+  readonly needles: ReadonlyArray<string>;
 }
 
 // Where a printed path can end before the line does; candidates are tried from the longest down.
@@ -44,11 +44,11 @@ export function createPathMapper(
   };
   const map = (line: string) => {
     if (!roots.some((root) => line.includes(root))) return line;
-    return line.replace(pattern, (whole, rest: string) => {
+    return line.replaceAll(pattern, (whole, rest: string) => {
       if (rest === "") return worktree;
-      const ends: number[] = [];
+      const ends: Array<number> = [];
       for (let at = 1; at < rest.length && ends.length < MAX_ENDS; at++) {
-        if (PATH_END.test(rest[at] as string)) ends.push(at);
+        if (PATH_END.test(rest.charAt(at))) ends.push(at);
       }
       if (ends.length < MAX_ENDS) ends.push(rest.length);
       return ends.reverse().some((end) => present(worktree + rest.slice(0, end))) ? worktree + rest : whole;
@@ -78,7 +78,7 @@ export async function pumpLines(
     const cut = text.lastIndexOf(NEWLINE) + 1;
     tail = text.subarray(cut);
     if (cut === 0) continue;
-    const parts: Buffer[] = [];
+    const parts: Array<Buffer> = [];
     for (let start = 0; start < cut;) {
       const end = text.indexOf(NEWLINE, start);
       parts.push(mapLine(text.subarray(start, end)), text.subarray(end, end + 1));

@@ -4,10 +4,12 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { prepareSteps } from "../adapters/steps.ts";
 import type { Deps } from "../context.ts";
 import { loadProjectConfig, loadUserConfig } from "../lib/config.ts";
-import { failure, type XcslotError } from "../lib/errors.ts";
+import { failure } from "../lib/errors.ts";
+import type { XcslotError } from "../lib/errors.ts";
 import { configPath, headOf, logsDir, resolveRepo, slotsRoot } from "../lib/layout.ts";
 import { gitList, slotCommandEnv } from "../lib/proc.ts";
-import { err, ok, type Result } from "../lib/result.ts";
+import { err, ok } from "../lib/result.ts";
+import type { Result } from "../lib/result.ts";
 import { acquirePermit, acquireSlot, ensureCheckout, lockEnv } from "../slot/acquire.ts";
 import { unlock } from "../slot/lock.ts";
 import { prepare } from "../slot/prepare.ts";
@@ -16,7 +18,8 @@ import { readState, writeState } from "../slot/state.ts";
 import { syncInto, writeBack } from "../slot/sync.ts";
 import { needsNoProject, rewriteArgs } from "../xcodebuild/args.ts";
 import { checkProductsDestination, cloneProducts, embedDebugSymbols, mergeProducts } from "../xcodebuild/handout.ts";
-import { createPathMapper, type LineMapper, pumpLines } from "../xcodebuild/output-map.ts";
+import { createPathMapper, pumpLines } from "../xcodebuild/output-map.ts";
+import type { LineMapper } from "../xcodebuild/output-map.ts";
 
 export interface PassthroughOptions {
   readonly from?: string;
@@ -30,7 +33,7 @@ export interface PassthroughOptions {
 export type Wrapped = "xcodebuild" | "run";
 
 interface Child {
-  readonly argv: readonly string[];
+  readonly argv: ReadonlyArray<string>;
   readonly cwd: string;
   readonly env?: Record<string, string>;
   readonly map?: LineMapper;
@@ -78,7 +81,11 @@ async function spawnThrough(deps: Deps, child: Child): Promise<Result<number, Xc
   ]);
   const code = await proc.exited;
   for (const off of forward) off();
-  if (log) await new Promise((done) => log.end(done));
+  if (log) {
+    await new Promise((done) => {
+      log.end(done);
+    });
+  }
   const signal = proc.signalCode;
   if (signal === null) return ok(code);
   return ok(128 + (typeof signal === "string" ? constants.signals[signal] : signal));
@@ -87,7 +94,7 @@ async function spawnThrough(deps: Deps, child: Child): Promise<Result<number, Xc
 const seconds = (ms: number) => (ms / 1000).toFixed(1);
 
 /** The directory a command runs in and the worktree paths its arguments name, relative to the repository root. */
-function touchedPaths(from: string, worktree: string, args: readonly string[]): string[] {
+function touchedPaths(from: string, worktree: string, args: ReadonlyArray<string>): Array<string> {
   const inside = (path: string) => {
     const rel = relative(worktree, path);
     return rel.startsWith("..") || isAbsolute(rel) ? undefined : rel || ".";
@@ -105,7 +112,7 @@ export async function runInSlot(
   deps: Deps,
   options: PassthroughOptions,
   wrapped: Wrapped,
-  args: readonly string[],
+  args: ReadonlyArray<string>,
 ): Promise<Result<number, XcslotError>> {
   if (args.length === 0) {
     return err(

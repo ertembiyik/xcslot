@@ -10,13 +10,14 @@ import {
   readlinkSync,
   renameSync,
   rmSync,
-  type Stats,
   symlinkSync,
   unlinkSync,
   utimesSync,
 } from "node:fs";
+import type { Stats } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { failure, type XcslotError } from "../lib/errors.ts";
+import { failure, systemErrorCode } from "../lib/errors.ts";
+import type { XcslotError } from "../lib/errors.ts";
 import { git, gitList } from "../lib/proc.ts";
 import { err, ok, Result } from "../lib/result.ts";
 import type { FileStat, SlotState } from "./state.ts";
@@ -29,12 +30,12 @@ function lstat(path: string): Stats | undefined {
     return lstatSync(path, { throwIfNoEntry: false });
   } catch (error) {
     // A listed path under what is now a file: it is gone, like a missing one.
-    if ((error as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
+    if (systemErrorCode(error) === "ENOTDIR") return undefined;
     throw error;
   }
 }
-const statOf = (stats: Stats | undefined): FileStat | undefined =>
-  stats ? [stats.size, stats.mtimeMs, stats.mode] : undefined;
+const fileStat = (stats: Stats): FileStat => [stats.size, stats.mtimeMs, stats.mode];
+const statOf = (stats: Stats | undefined): FileStat | undefined => (stats ? fileStat(stats) : undefined);
 const sameStat = (a: FileStat | undefined, b: FileStat | undefined) =>
   a !== undefined && b !== undefined && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 const sameMode = (a: Stats, b: Stats | undefined) => b !== undefined && (a.mode & 0o7777) === (b.mode & 0o7777);
@@ -90,7 +91,7 @@ function copyEntry(from: string, stats: Stats, to: string): void {
 }
 
 /** Tracked and untracked-unignored files, plus the ignored ones the project names as build inputs. */
-export function listTree(top: string, includeIgnored: readonly string[]): Result<string[], XcslotError> {
+export function listTree(top: string, includeIgnored: ReadonlyArray<string>): Result<Array<string>, XcslotError> {
   // A checked-out submodule is listed by its files; on its own, a gitlink is a directory that mirrors as nothing.
   const tracked = gitList(top, "ls-files", "-c", "--recurse-submodules");
   const untracked = untrackedIn(top, "");
@@ -104,7 +105,7 @@ export function listTree(top: string, includeIgnored: readonly string[]): Result
 }
 
 /** Two paths that name the same file or folder when case is ignored, if any. */
-export function caseClash(paths: readonly string[]): [string, string] | undefined {
+export function caseClash(paths: ReadonlyArray<string>): [string, string] | undefined {
   const seen = new Map<string, string>();
   for (const path of paths) {
     const parts = path.split("/");
@@ -119,7 +120,7 @@ export function caseClash(paths: readonly string[]): [string, string] | undefine
 }
 
 /** Untracked files git does not ignore, in the repository and in each checked-out submodule, from `top`. */
-function untrackedIn(top: string, prefix: string): Result<string[], XcslotError> {
+function untrackedIn(top: string, prefix: string): Result<Array<string>, XcslotError> {
   const dir = join(top, prefix);
   return Result.combine([gitList(dir, "ls-files", "-o", "--exclude-standard"), gitList(dir, "ls-files", "-s")]).andThen(
     ([others, staged]) => {
@@ -139,7 +140,7 @@ function untrackedIn(top: string, prefix: string): Result<string[], XcslotError>
 export const PRODUCTS_MARKER = ".xcslot-products";
 
 // git lists a nested repository or worktree as one entry with a trailing slash; it is not a file to copy.
-function entriesOnly(paths: readonly string[]): string[] {
+function entriesOnly(paths: ReadonlyArray<string>): Array<string> {
   const handedOut = paths
     .filter((path) => path === PRODUCTS_MARKER || path.endsWith(`/${PRODUCTS_MARKER}`))
     .map((path) => path.slice(0, -PRODUCTS_MARKER.length));
@@ -161,7 +162,7 @@ export function syncInto(
   head: string,
   slotSrc: string,
   state: SlotState,
-  includeIgnored: readonly string[],
+  includeIgnored: ReadonlyArray<string>,
 ): Result<SyncResult, XcslotError> {
   // Moves HEAD and the index only, so build scripts that ask git for the commit see the worktree's.
   const moved = git(slotSrc, "reset", "-q", "--mixed", head);
@@ -227,7 +228,7 @@ export function syncInto(
         }
       }
       const mirrored = statOf(lstat(to));
-      if (mirrored) files[path] = { src: statOf(source) as FileStat, dst: mirrored };
+      if (mirrored) files[path] = { src: fileStat(source), dst: mirrored };
     }
     state.files = files;
     state.head = head;
@@ -245,9 +246,9 @@ export function syncInto(
 
 export interface WriteBack {
   /** Files the command wrote in the slot's source tree, now copied to the worktree. */
-  readonly returned: string[];
+  readonly returned: Array<string>;
   /** Files both the command and someone in the worktree changed; the worktree's copy is left alone. */
-  readonly conflicts: string[];
+  readonly conflicts: Array<string>;
 }
 
 /**
@@ -259,8 +260,8 @@ export function writeBack(slotSrc: string, state: SlotState): Result<WriteBack, 
   if (top === undefined) return ok({ returned: [], conflicts: [] });
   const listed = gitList(slotSrc, "ls-files", "-co", "--exclude-standard", "--deduplicate");
   if (listed.isErr()) return err(listed.error);
-  const returned: string[] = [];
-  const conflicts: string[] = [];
+  const returned: Array<string> = [];
+  const conflicts: Array<string> = [];
   try {
     for (const path of entriesOnly(listed.value)) {
       const inSlot = lstat(join(slotSrc, path));
@@ -279,7 +280,7 @@ export function writeBack(slotSrc: string, state: SlotState): Result<WriteBack, 
         returned.push(path);
       }
       const now = statOf(lstat(join(top, path)));
-      if (now) state.files[path] = { src: now, dst: statOf(inSlot) as FileStat };
+      if (now) state.files[path] = { src: now, dst: fileStat(inSlot) };
     }
     return ok({ returned, conflicts });
   } catch (error) {

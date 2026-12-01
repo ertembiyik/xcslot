@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { Command } from "@commander-js/extra-typings";
+import type { Command, CommandUnknownOpts } from "@commander-js/extra-typings";
 import skill from "../../skills/xcslot/SKILL.md" with { type: "text" };
 import type { Deps } from "../context.ts";
-import { describe, type Finish, metaOf } from "../define-command.ts";
+import { describe, metaOf } from "../define-command.ts";
+import type { Finish } from "../define-command.ts";
 import { loadProjectConfig, loadUserConfig } from "../lib/config.ts";
 import { configPath, resolveRepo, slotsRoot } from "../lib/layout.ts";
 import { exec, gitList } from "../lib/proc.ts";
@@ -18,7 +19,7 @@ interface Check {
 
 const firstLine = (text: string) => text.trim().split("\n")[0] ?? "";
 
-function tool(name: string, argv: string[], fix: string): Check {
+function tool(name: string, argv: Array<string>, fix: string): Check {
   return exec(argv).match(
     (done): Check =>
       done.code === 0
@@ -50,8 +51,8 @@ function cloneCheck(root: string): Check {
   }
 }
 
-function doctor(deps: Deps): Check[] {
-  const checks: Check[] = [
+function doctor(deps: Deps): Array<Check> {
+  const checks: Array<Check> = [
     tool("git", ["git", "--version"], "Install the Xcode command line tools: xcode-select --install"),
     tool(
       "xcodebuild",
@@ -113,20 +114,20 @@ function doctor(deps: Deps): Check[] {
 interface CatalogEntry {
   readonly command: string;
   readonly description: string;
-  readonly arguments: { name: string; required: boolean; description: string }[];
-  readonly options: { flags: string; description: string; default?: unknown }[];
-  readonly examples: readonly string[];
-  readonly errors: readonly string[];
+  readonly arguments: Array<{ name: string; required: boolean; description: string }>;
+  readonly options: Array<{ flags: string; description: string; default?: unknown }>;
+  readonly examples: ReadonlyArray<string>;
+  readonly errors: ReadonlyArray<string>;
   readonly destructive: boolean;
   readonly passthrough: boolean;
 }
 
-export function catalog(root: Command): CatalogEntry[] {
-  const entries: CatalogEntry[] = [];
-  const visit = (command: Command, path: string[]) => {
+export function catalog(root: Command): Array<CatalogEntry> {
+  const entries: Array<CatalogEntry> = [];
+  const visit = (command: CommandUnknownOpts, path: Array<string>) => {
     for (const child of command.commands) {
       const childPath = [...path, child.name()];
-      if (child.commands.length > 0) visit(child as Command, childPath);
+      if (child.commands.length > 0) visit(child, childPath);
       const meta = metaOf(child);
       if (!meta) continue;
       entries.push({
@@ -140,7 +141,7 @@ export function catalog(root: Command): CatalogEntry[] {
         options: child.options.map((option) => ({
           flags: option.flags,
           description: option.description,
-          ...(option.defaultValue !== undefined && { default: option.defaultValue }),
+          ...(option.defaultValue !== undefined && { default: option.defaultValue as unknown }),
         })),
         examples: meta.examples,
         errors: meta.errors,

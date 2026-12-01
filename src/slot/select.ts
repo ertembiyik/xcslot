@@ -10,10 +10,10 @@ export interface Candidate {
  * the fewest files (the longest unused on a tie, so an active agent keeps its slot), then slots never built.
  */
 export function orderSlots(
-  candidates: readonly Candidate[],
+  candidates: ReadonlyArray<Candidate>,
   worktree: string,
   filesBetween: (slotHead: string) => number | undefined,
-): number[] {
+): Array<number> {
   const rank = ({ state }: Candidate): [number, number] => {
     if (state.source === worktree) return [-1, 0];
     if (state.head === undefined) return [Number.MAX_SAFE_INTEGER, 0];

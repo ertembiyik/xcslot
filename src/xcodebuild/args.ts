@@ -39,7 +39,7 @@ const NO_PROJECT = new Set([
   "-exportNotarizedApp",
 ]);
 
-export const needsNoProject = (args: readonly string[]) => args.some((arg) => NO_PROJECT.has(arg));
+export const needsNoProject = (args: ReadonlyArray<string>) => args.some((arg) => NO_PROJECT.has(arg));
 
 export interface Places {
   /** Where the caller ran the command. */
@@ -50,13 +50,13 @@ export interface Places {
 }
 
 export interface Rewritten {
-  readonly args: string[];
+  readonly args: Array<string>;
   /** The slot directory that mirrors the caller's cwd. */
   readonly cwd: string;
   /** The DerivedData the caller asked for; the built products are handed out under it. */
   readonly derivedDataAsked?: string;
   /** Product folders a build setting placed in the worktree, built in the slot and cloned back after. */
-  readonly handOut: readonly { readonly from: string; readonly to: string }[];
+  readonly handOut: ReadonlyArray<{ readonly from: string; readonly to: string }>;
 }
 
 const isUnder = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
@@ -67,12 +67,11 @@ const intoSlot = (path: string, places: Places) =>
  * Points an xcodebuild command line at a slot without changing what it means: source-tree paths resolve in the
  * slot, everything else lands where the caller expects, and DerivedData is the slot's.
  */
-export function rewriteArgs(args: readonly string[], places: Places): Rewritten {
-  const out: string[] = [];
-  const handOut: { from: string; to: string }[] = [];
+export function rewriteArgs(args: ReadonlyArray<string>, places: Places): Rewritten {
+  const out: Array<string> = [];
+  const handOut: Array<{ from: string; to: string }> = [];
   let derivedDataAsked: string | undefined;
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i] as string;
+  for (let i = 0, arg = args[0]; arg !== undefined; arg = args[++i]) {
     const value = args[i + 1];
     if (arg === "-derivedDataPath" && value !== undefined) {
       derivedDataAsked = resolve(places.cwd, value);

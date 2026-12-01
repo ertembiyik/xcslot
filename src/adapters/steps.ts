@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import type { ProjectConfig } from "../lib/config.ts";
 import type { XcslotError } from "../lib/errors.ts";
 import { gitList } from "../lib/proc.ts";
-import { ok, type Result } from "../lib/result.ts";
+import { ok } from "../lib/result.ts";
+import type { Result } from "../lib/result.ts";
 import type { PrepareStep } from "../slot/prepare.ts";
 
 const TUIST_MANIFEST = /(^|\/)(Project|Tuist|Workspace|Package)\.swift$|\/Tuist\/.*\.swift$|Package\.resolved$/;
@@ -12,7 +13,7 @@ const TUIST_BOUNDARIES = ["Tuist.swift", "Project.swift", "Workspace.swift"];
 const MISE_FILES = ["mise.toml", ".mise.toml", ".tool-versions"];
 
 /** A repository that pins Tuist with mise is run through mise, so the slot builds with the pinned version. */
-function tuistCommand(slotSrc: string, projectDir: string): string[] {
+function tuistCommand(slotSrc: string, projectDir: string): Array<string> {
   const pinned = [slotSrc, projectDir].some((dir) =>
     MISE_FILES.some((name) => existsSync(join(dir, name)) && /\btuist\b/.test(readFileSync(join(dir, name), "utf8"))),
   );
@@ -23,7 +24,7 @@ function tuistCommand(slotSrc: string, projectDir: string): string[] {
 const within = (path: string, dir: string) => dir === "." || path === dir || path.startsWith(`${dir}/`);
 
 /** Find the nearest package or Tuist boundary from the command's directory. */
-function inStandalonePackage(tracked: readonly string[], touched: readonly string[]): boolean {
+function inStandalonePackage(tracked: ReadonlyArray<string>, touched: ReadonlyArray<string>): boolean {
   const files = new Set(tracked);
   for (let dir = touched[0] ?? "."; ; dir = dirname(dir)) {
     if (TUIST_BOUNDARIES.some((name) => files.has(join(dir, name)))) return false;
@@ -39,7 +40,11 @@ function inStandalonePackage(tracked: readonly string[], touched: readonly strin
  * A Tuist project is generated inside the slot: the generated workspace holds absolute paths, and `tuist
  * install` checkouts do too, so neither can be mirrored from the worktree.
  */
-function tuistSteps(slotSrc: string, tracked: readonly string[], touched: readonly string[]): PrepareStep[] {
+function tuistSteps(
+  slotSrc: string,
+  tracked: ReadonlyArray<string>,
+  touched: ReadonlyArray<string>,
+): Array<PrepareStep> {
   const manifest = tracked
     .filter((path) => path === "Tuist.swift" || path.endsWith("/Tuist.swift"))
     .sort((a, b) => a.split("/").length - b.split("/").length)[0];
@@ -51,7 +56,7 @@ function tuistSteps(slotSrc: string, tracked: readonly string[], touched: readon
   const inProject = tracked.filter((path) => rel === "." || path.startsWith(`${rel}/`));
   const tuist = tuistCommand(slotSrc, projectDir);
   const packages = inProject.filter((path) => TUIST_PACKAGES.test(path));
-  const steps: PrepareStep[] = [];
+  const steps: Array<PrepareStep> = [];
   if (packages.length > 0) {
     steps.push({
       name: "tuist install",
@@ -81,8 +86,8 @@ function tuistSteps(slotSrc: string, tracked: readonly string[], touched: readon
 export function prepareSteps(
   slotSrc: string,
   config: ProjectConfig,
-  touched: readonly string[],
-): Result<PrepareStep[], XcslotError> {
+  touched: ReadonlyArray<string>,
+): Result<Array<PrepareStep>, XcslotError> {
   return gitList(slotSrc, "ls-files", "-co", "--exclude-standard").andThen((tracked) => {
     const steps = inStandalonePackage(tracked, touched) ? [] : tuistSteps(slotSrc, tracked, touched);
     for (const step of config.prepare) {

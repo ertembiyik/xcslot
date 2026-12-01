@@ -1,18 +1,22 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import type { Deps } from "../context.ts";
-import { failure, type XcslotError } from "../lib/errors.ts";
-import { permitsDir, type Repo, repoRecordPath, type SlotPaths, slotPaths } from "../lib/layout.ts";
+import { failure } from "../lib/errors.ts";
+import type { XcslotError } from "../lib/errors.ts";
+import { permitsDir, repoRecordPath, slotPaths } from "../lib/layout.ts";
+import type { Repo, SlotPaths } from "../lib/layout.ts";
 import { nextCommand } from "../lib/next.ts";
 import { git, gitList } from "../lib/proc.ts";
-import { err, ok, type Result } from "../lib/result.ts";
-import { holderOf, type LockEnv, type Owner, permitHolders, tryLock, tryPermit } from "./lock.ts";
+import { err, ok } from "../lib/result.ts";
+import type { Result } from "../lib/result.ts";
+import { holderOf, permitHolders, tryLock, tryPermit } from "./lock.ts";
+import type { LockEnv, Owner } from "./lock.ts";
 import { orderSlots } from "./select.ts";
 import { readState } from "./state.ts";
 
 const POLL_MS = 2000;
 const REMIND_MS = 60_000;
 
-export const lockEnv = (deps: Deps): LockEnv => ({ pid: deps.pid, processes: deps.processes, now: deps.now });
+export const lockEnv = (deps: Deps): LockEnv => ({ pid: deps.pid, processes: deps.processes, now: () => deps.now() });
 
 const describe = (what: string, owner: Owner, now: number) =>
   `  ${what}: ${owner.label}, ${Math.round((now - owner.since) / 1000)}s, pid ${owner.pid}`;
@@ -28,7 +32,7 @@ async function waitFor<Got>(
   wait: Wait,
   what: string,
   attempt: () => Got | undefined,
-  holders: () => string[],
+  holders: () => Array<string>,
 ): Promise<Result<Got, XcslotError>> {
   let nextNotice = 0;
   for (;;) {

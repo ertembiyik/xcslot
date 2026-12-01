@@ -40,7 +40,11 @@ export const retryable = {
   state_invalid: false,
 } as const satisfies Record<ErrorCode, boolean>;
 
-export const errorCodes = Object.keys(exitCodes) as ErrorCode[];
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- exitCodes satisfies Record<ErrorCode, number>, so its keys are exactly ErrorCode
+export const errorCodes = Object.keys(exitCodes) as Array<ErrorCode>;
+
+export const systemErrorCode = (error: unknown): unknown =>
+  typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
 
 export interface NextCommand {
   readonly command: string;
@@ -53,7 +57,7 @@ export interface XcslotError {
   readonly hint?: string;
   readonly retryable: boolean;
   readonly details?: Record<string, unknown>;
-  readonly next?: readonly NextCommand[];
+  readonly next?: ReadonlyArray<NextCommand>;
 }
 
 export function failure(

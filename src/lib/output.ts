@@ -9,7 +9,7 @@ export type OutputMode = "json" | "human";
 export interface CommandOutput<Data> {
   readonly data: Data;
   readonly summary?: string;
-  readonly next?: readonly NextCommand[];
+  readonly next?: ReadonlyArray<NextCommand>;
 }
 
 export function chooseMode(flags: { json: boolean }, stdoutIsTTY: boolean): OutputMode {
@@ -17,10 +17,11 @@ export function chooseMode(flags: { json: boolean }, stdoutIsTTY: boolean): Outp
 }
 
 // Escape and control characters, bidirectional overrides and tag characters could rewrite what a terminal shows.
+// oxlint-disable-next-line no-control-regex -- matching control characters is the point
 const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f‪-‮⁦-⁩\u{e0000}-\u{e007f}]/gu;
 
 export function forTerminal(text: string): string {
-  return text.replace(UNSAFE, "�");
+  return text.replaceAll(UNSAFE, "�");
 }
 
 export function toJson(value: unknown): string {

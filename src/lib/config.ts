@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { failure, type XcslotError } from "./errors.ts";
+import { failure } from "./errors.ts";
+import type { XcslotError } from "./errors.ts";
 import { nextCommand } from "./next.ts";
-import { err, ok, type Result } from "./result.ts";
+import { err, ok } from "./result.ts";
+import type { Result } from "./result.ts";
 
 export const userConfigSchema = z.strictObject({
   /** Warm slots kept per repository. */
