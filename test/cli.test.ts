@@ -11,6 +11,8 @@ interface Envelope {
   error?: { code: string; message: string; next?: Array<{ command: string }>; details?: Record<string, unknown> };
 }
 const envelope = (text: string) => lastJson(text) as Envelope;
+const doctorChecks = (text: string) =>
+  envelope(text).data?.checks as Array<{ name: string; ok: boolean; detail: string }>;
 
 test("own options stay with xcslot and everything after them reaches the wrapped command untouched", () => {
   expect(splitWrapped(["xcodebuild", "--products-to", "out", "--no-wait", "-scheme", "App", "build"])).toEqual([
@@ -422,15 +424,12 @@ test("a Tuist project is generated only for a command that touches it", async ()
   expect(generated()).toBe(3);
 });
 
-test("a standalone package skips root Tuist preparation without skipping custom preparation", async () => {
+test("a standalone package skips root Tuist preparation", async () => {
   const repo = makeRepo({
     "Tuist.swift": "",
     "Tuist/Package.swift": "",
     "Packages/Example/Package.swift": "",
     "Packages/Example/Sources/Example.swift": "",
-    ".xcslot.json": JSON.stringify({
-      prepare: [{ name: "custom setup", run: ["/bin/sh", "-c", "echo ready"], inputs: ["Tuist.swift"] }],
-    }),
     "bin/tuist": '#!/bin/sh\necho "$@" >> "$TUIST_CALLS"\n',
   });
   chmodSync(join(repo, "bin/tuist"), 0o755);
@@ -438,17 +437,60 @@ test("a standalone package skips root Tuist preparation without skipping custom 
   const calls = join(home, "tuist-calls");
   const env = { PATH: `${join(repo, "bin")}:${process.env.PATH}`, TUIST_CALLS: calls };
 
-  const nested = await cli(["run", "--", "true"], {
-    cwd: join(repo, "Packages/Example/Sources"),
-    home,
-    env,
-  });
+  const nested = await cli(["run", "--", "true"], { cwd: join(repo, "Packages/Example/Sources"), home, env });
   expect(nested.code, nested.stderr).toBe(0);
-  expect(nested.stderr).toContain("xcslot: custom setup");
-  expect(nested.stderr).toContain("ready");
   expect(existsSync(calls)).toBe(false);
 
   const root = await cli(["run", "--", "true"], { cwd: repo, home, env });
   expect(root.code, root.stderr).toBe(0);
   expect(readFileSync(calls, "utf8")).toBe("install\ngenerate --no-open\n");
+});
+
+test("prepare steps in .xcslot.json replace Tuist setup, so a project's own Tuist runs alone", async () => {
+  const repo = makeRepo({
+    "Tuist.swift": "",
+    "Tuist/Package.swift": "",
+    "Project.swift": "",
+    "scripts/generate.sh": '#!/bin/sh\necho "own $@" >> "$TUIST_CALLS"\n',
+    ".xcslot.json": JSON.stringify({
+      prepare: [{ name: "own tuist", run: ["scripts/generate.sh", "--fast"], inputs: ["*.swift", "Tuist"] }],
+    }),
+    "bin/tuist": '#!/bin/sh\necho "global $@" >> "$TUIST_CALLS"\n',
+  });
+  chmodSync(join(repo, "bin/tuist"), 0o755);
+  chmodSync(join(repo, "scripts/generate.sh"), 0o755);
+  const home = scratch();
+  const calls = join(home, "tuist-calls");
+  const env = { PATH: `${join(repo, "bin")}:${process.env.PATH}`, TUIST_CALLS: calls };
+
+  const built = await cli(["run", "--", "true"], { cwd: repo, home, env });
+  expect(built.code, built.stderr).toBe(0);
+  expect(built.stderr).toContain("xcslot: own tuist");
+  expect(readFileSync(calls, "utf8")).toBe("own --fast\n");
+
+  const checks = doctorChecks((await cli(["doctor"], { cwd: repo, home, env })).stdout);
+  expect(checks.find((check) => check.name === "project")?.detail).toContain("they replace automatic Tuist setup");
+  expect(checks.map((check) => check.name)).not.toContain("tuist");
+});
+
+test("Tuist runs through mise when mise manages it for the project", async () => {
+  const repo = makeRepo({
+    "Tuist.swift": "",
+    "Project.swift": "",
+    "bin/tuist": '#!/bin/sh\necho "global $@" >> "$TUIST_CALLS"\n',
+    "bin/mise":
+      '#!/bin/sh\n[ -f "$PWD/.config/mise.toml" ] || exit 1\n[ "$1" = which ] && exit 0\nshift 3\necho "mise $@" >> "$TUIST_CALLS"\n',
+  });
+  chmodSync(join(repo, "bin/tuist"), 0o755);
+  chmodSync(join(repo, "bin/mise"), 0o755);
+  const home = scratch();
+  const calls = join(home, "tuist-calls");
+  const env = { PATH: `${join(repo, "bin")}:${process.env.PATH}`, TUIST_CALLS: calls };
+
+  expect((await cli(["run", "--", "true"], { cwd: repo, home, env })).code).toBe(0);
+  expect(readFileSync(calls, "utf8")).toBe("global generate --no-open\n");
+
+  write(repo, { ".config/mise.toml": '[tools]\ntuist = "4"\n' });
+  expect((await cli(["run", "--", "true"], { cwd: repo, home, env })).code).toBe(0);
+  expect(readFileSync(calls, "utf8")).toBe("global generate --no-open\nmise generate --no-open\n");
 });
