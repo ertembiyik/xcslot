@@ -4,12 +4,12 @@ xcslot needs no configuration. Two optional files change its defaults.
 
 ## Projects
 
-| Project                                                      | What happens before the build                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.xcodeproj` or workspace (`.pbxproj` or the JSON `.xcproj`) | Nothing. Swift packages resolve into the slot and stay warm.                                                                                                                                                                                                                                                                                                  |
-| Tuist (`Tuist.swift`)                                        | `tuist install` and `tuist generate` run in the slot when their inputs change; generated files that come out identical keep their timestamps. Tuist runs through `mise` when the repository pins it there. A command that runs elsewhere in the repository and names nothing in the Tuist project, such as `swift build` in a standalone package, skips both. |
-| Swift package                                                | Nothing; use `xcslot run -- swift build`. `.build` stays in the slot.                                                                                                                                                                                                                                                                                         |
-| Anything else that generates a project                       | Declare the step in `.xcslot.json`.                                                                                                                                                                                                                                                                                                                           |
+| Project                                                      | What happens before the build                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.xcodeproj` or workspace (`.pbxproj` or the JSON `.xcproj`) | Nothing. Swift packages resolve into the slot and stay warm.                                                                                                                                                                                                                                                                                                                                                                                |
+| Tuist (`Tuist.swift`)                                        | `tuist install` and `tuist generate` run in the slot when their inputs change; generated files that come out identical keep their timestamps. Tuist runs through `mise` when mise manages it for the project, and from `PATH` otherwise. `prepare` steps in `.xcslot.json` replace both. A command that runs elsewhere in the repository and names nothing in the Tuist project, such as `swift build` in a standalone package, skips both. |
+| Swift package                                                | Nothing; use `xcslot run -- swift build`. `.build` stays in the slot.                                                                                                                                                                                                                                                                                                                                                                       |
+| Anything else that generates a project                       | Declare the step in `.xcslot.json`.                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 From a standalone Swift package in a Tuist repository, xcslot skips automatic Tuist setup when the nearest
 manifest is the package's `Package.swift` and all detected command paths stay inside it. A nearer
@@ -30,11 +30,32 @@ In the repository root, all keys optional:
 ```
 
 - **`prepare`** lists commands to run in the slot before the build. A step runs again when one of its `inputs`
-  changes or its `outputs` are missing. An output is a directory: a name such as `ios` or `*.xcodeproj` matches
+  changes or its `outputs` are missing. Declared steps replace the automatic Tuist setup. An output is a directory: a name such as `ios` or `*.xcodeproj` matches
   it a few levels down, and a path such as `apps/mobile/ios` matches from the repository root.
 - **`sync.includeIgnored`** names files that git ignores but the build needs, such as a local `.xcconfig`
   with secrets. The default is `["*.xcconfig"]`. Tracked files and untracked files that git does not ignore
   are always mirrored.
+
+### Tuist your own way
+
+A project that keeps its own Tuist binary, wraps it in a script or generates more than one workspace declares
+that step, and xcslot no longer runs `tuist install` or `tuist generate` itself:
+
+```json
+{
+  "prepare": [
+    {
+      "name": "generate",
+      "run": ["make", "generate"],
+      "inputs": ["Tuist.swift", "Tuist/**", "**/Project.swift", "**/Workspace.swift"],
+      "outputs": ["*.xcworkspace"]
+    }
+  ]
+}
+```
+
+To keep the automatic setup and add a step, declare Tuist's two steps first, `["tuist", "install"]` and
+`["tuist", "generate", "--no-open"]`. `xcslot doctor` says when declared steps replace the automatic setup.
 
 ### Expo and React Native
 

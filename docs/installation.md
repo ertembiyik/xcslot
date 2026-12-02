@@ -19,7 +19,8 @@ Set up xcslot for this repository following https://raw.githubusercontent.com/er
 
 3. **Declare generated folders** if the build needs files that git ignores, such as an Expo project's `ios/` and
    `node_modules`. [Configuration](configuration.md#expo-and-react-native) has the recipe. A Tuist project needs
-   nothing: xcslot runs `tuist install` and `tuist generate` in the slot itself.
+   nothing: xcslot runs `tuist install` and `tuist generate` in the slot itself, unless the project runs its own
+   Tuist ([configuration](configuration.md#tuist-your-own-way)).
 
 4. **Check the setup:**
 

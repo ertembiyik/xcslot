@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { Command, CommandUnknownOpts } from "@commander-js/extra-typings";
 import skill from "../../skills/xcslot/SKILL.md" with { type: "text" };
 import type { Deps } from "../context.ts";
+import { tuistArgv, tuistManifest } from "../adapters/steps.ts";
 import { describe, metaOf } from "../define-command.ts";
 import type { Finish } from "../define-command.ts";
 import { loadProjectConfig, loadUserConfig } from "../lib/config.ts";
@@ -19,8 +20,8 @@ interface Check {
 
 const firstLine = (text: string) => text.trim().split("\n")[0] ?? "";
 
-function tool(name: string, argv: Array<string>, fix: string): Check {
-  return exec(argv).match(
+function tool(name: string, argv: Array<string>, fix: string, cwd?: string): Check {
+  return exec(argv, cwd).match(
     (done): Check =>
       done.code === 0
         ? { name, ok: true, detail: firstLine(done.stdout || done.stderr) }
@@ -82,12 +83,16 @@ function doctor(deps: Deps): Array<Check> {
   const repo = resolveRepo(deps.cwd, root);
   if (repo.isOk()) {
     const project = loadProjectConfig(repo.value.worktree);
+    const tuist = gitList(repo.value.worktree, "ls-files", "--", "Tuist.swift", "*/Tuist.swift")
+      .map(tuistManifest)
+      .unwrapOr(undefined);
+    const declared = project.isOk() && project.value.prepare.length > 0;
     checks.push(
       project.match(
         (value): Check => ({
           name: "project",
           ok: true,
-          detail: `${repo.value.worktree}: ${value.prepare.length} prepare steps, ignored inputs ${value.sync.includeIgnored.join(" ") || "none"}`,
+          detail: `${repo.value.worktree}: ${value.prepare.length} prepare steps${declared && tuist !== undefined ? " (they replace automatic Tuist setup)" : ""}, ignored inputs ${value.sync.includeIgnored.join(" ") || "none"}`,
         }),
         (error): Check => ({
           name: "project",
@@ -97,13 +102,13 @@ function doctor(deps: Deps): Array<Check> {
         }),
       ),
     );
-    const tuist = gitList(repo.value.worktree, "ls-files", "--", "Tuist.swift", "*/Tuist.swift");
-    if (tuist.isOk() && tuist.value.length > 0) {
+    if (tuist !== undefined && !declared) {
       checks.push(
         tool(
           "tuist",
-          ["sh", "-c", "mise exec -- tuist version 2>/dev/null || tuist version"],
-          "Install Tuist, or pin it with mise",
+          tuistArgv("version"),
+          "Install Tuist, pin it with mise, or declare how the project runs it in .xcslot.json",
+          join(repo.value.worktree, dirname(tuist)),
         ),
       );
     }
