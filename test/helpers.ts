@@ -33,7 +33,8 @@ export function write(root: string, files: Readonly<Record<string, string>>): vo
   }
 }
 
-const git = (cwd: string, ...args: Array<string>) =>
+/** git with a test identity, for commits. */
+export const git = (cwd: string, ...args: Array<string>) =>
   sh(
     cwd,
     "git",

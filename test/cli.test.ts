@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, sy
 import { dirname, join } from "node:path";
 import skill from "../skills/xcslot/SKILL.md" with { type: "text" };
 import { splitWrapped } from "../src/run.ts";
-import { addWorktree, cli, headOf, lastJson, makeRepo, scratch, sh, write } from "./helpers.ts";
+import { addWorktree, cli, git, headOf, lastJson, makeRepo, scratch, sh, write } from "./helpers.ts";
 
 interface Envelope {
   ok: boolean;
@@ -157,26 +157,13 @@ test("git variables exported by a hook point neither xcslot nor the wrapped comm
   expect(sh(bystander, "git", "status", "--porcelain")).toBe("");
 });
 
-const gitAs = (cwd: string, ...args: Array<string>) =>
-  sh(
-    cwd,
-    "git",
-    "-c",
-    "user.name=Test",
-    "-c",
-    "user.email=test@example.invalid",
-    "-c",
-    "commit.gpgsign=false",
-    ...args,
-  );
-
 test("a submodule's files are mirrored, and a slots folder deleted by hand is set up again", async () => {
   const sub = makeRepo({ "S.swift": "from the submodule" }, "sub");
   const repo = makeRepo({ "A.swift": "a" });
-  gitAs(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "Vendor/sub");
-  gitAs(repo, "commit", "-q", "-m", "submodule");
+  git(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "Vendor/sub");
+  git(repo, "commit", "-q", "-m", "submodule");
   const worktree = addWorktree(repo, "task-1");
-  gitAs(worktree, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init");
+  git(worktree, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init");
   const home = scratch();
 
   write(worktree, { "Vendor/sub/New.swift": " and a new file" });

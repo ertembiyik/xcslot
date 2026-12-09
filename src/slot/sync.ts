@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -15,7 +16,7 @@ import {
   utimesSync,
 } from "node:fs";
 import type { Stats } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { failure, systemErrorCode } from "../lib/errors.ts";
 import type { XcslotError } from "../lib/errors.ts";
 import { git, gitList } from "../lib/proc.ts";
@@ -72,6 +73,25 @@ function makeParent(root: string, path: string): void {
     if (found?.isDirectory()) continue;
     if (found) unlinkSync(dir);
     mkdirSync(dir);
+  }
+}
+
+/** Renames the slot's folders down to `dir` to the worktree's spelling, on a volume that ignores case. */
+function respellFolders(slotSrc: string, dir: string): void {
+  const root = realpathSync.native(slotSrc);
+  const want = dir.split("/").filter((part) => part !== ".");
+  if (want.length === 0 || !lstat(join(root, ...want))?.isDirectory()) return;
+  // realpath reads each name as the volume stores it, so it shows the spelling the slot's folders still have.
+  const have = relative(root, realpathSync.native(join(root, ...want))).split("/");
+  // Anything but a difference in case (a symlinked parent) is not a spelling to fix.
+  if (have.length !== want.length || have.some((name, depth) => name.toLowerCase() !== want[depth]?.toLowerCase())) {
+    return;
+  }
+  for (const [depth, name] of want.entries()) {
+    const stored = have[depth];
+    if (stored === undefined || stored === name) continue;
+    const parent = join(root, ...want.slice(0, depth));
+    renameSync(join(parent, stored), join(parent, name));
   }
 }
 
@@ -185,13 +205,18 @@ export function syncInto(
       if (source && !source.isDirectory()) sources.set(path, source);
     }
     const byFoldedCase = new Map([...sources.keys()].map((path) => [path.toLowerCase(), path]));
-    const clash = lstat(join(slotSrc, ".GIT")) ? caseClash([...sources.keys()]) : undefined;
+    const ignoresCase = lstat(join(slotSrc, ".GIT")) !== undefined;
+    const clash = ignoresCase ? caseClash([...sources.keys()]) : undefined;
     if (clash) {
       return err(
         failure("usage_error", `${clash[0]} and ${clash[1]} differ only in case, and the slot's volume ignores case`, {
           hint: "Rename one of them; a case-insensitive Mac cannot hold both",
         }),
       );
+    }
+    // A slot git checked out can spell a folder the way an older commit did; a first sync copies everything anyway.
+    if (ignoresCase && Object.keys(state.files).length === 0) {
+      for (const dir of new Set([...sources.keys()].map(dirname))) respellFolders(slotSrc, dir);
     }
     // Removals first, so a path that turned from a file into a directory, or back, is free before the copy.
     for (const path of new Set([...entriesOnly(inSlot.value), ...Object.keys(state.files)])) {
@@ -203,6 +228,7 @@ export function syncInto(
       const twin = byFoldedCase.get(path.toLowerCase());
       const twinFound = twin && lstat(join(slotSrc, twin));
       if (twin && twinFound && twinFound.ino === found.ino && twinFound.dev === found.dev) {
+        respellFolders(slotSrc, dirname(twin));
         if (readdirSync(dirname(join(slotSrc, twin))).includes(basename(twin))) continue;
         renameSync(join(slotSrc, path), join(slotSrc, twin));
       } else {
