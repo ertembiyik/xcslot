@@ -70,7 +70,9 @@ exceptions, each with its reason. Suppress a single line with `// oxlint-disable
   pre-push hook in a worktree once made the repository bare and committed into its branch. `exec`, the wrapped
   command and the test helper drop git's repository variables.
 - **APFS is case-insensitive by default.** A case-only rename leaves two listed paths naming one file; sync
-  renames it instead of deleting it. A path whose parent became a file throws `ENOTDIR` from `lstat`, not `ENOENT`.
+  renames it instead of deleting it. A folder keeps its old spelling until renamed, and git lists its files under
+  the old spelling only when `core.ignorecase` is off, so sync reads the stored spelling with `realpath`. A path whose
+  parent became a file throws `ENOTDIR` from `lstat`, not `ENOENT`.
 - **A slot's parents can be symlinks.** A worktree that turned a symlink into a folder would have sync write
   through the slot's old link; sync replaces such a parent before copying and never removes through one.
 - **Xcode hashes the whole environment into its build plan.** A variable that differs between callers (`PWD`, an
