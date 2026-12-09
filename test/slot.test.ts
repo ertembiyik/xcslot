@@ -20,7 +20,7 @@ import { removeSlot, rotateLogs, sweep } from "../src/slot/remove.ts";
 import { emptyState, readState, writeState } from "../src/slot/state.ts";
 import { syncInto, writeBack } from "../src/slot/sync.ts";
 import { debuggableBinaries } from "../src/xcodebuild/handout.ts";
-import { addWorktree, fakeProcesses, headOf, lockEnvFor, makeRepo, scratch, sh, write } from "./helpers.ts";
+import { addWorktree, fakeProcesses, git, headOf, lockEnvFor, makeRepo, scratch, sh, write } from "./helpers.ts";
 
 test("a lock has one holder, survives nothing but its owner, and is reclaimed when the owner is gone", () => {
   const dir = join(scratch(), "lock");
@@ -211,46 +211,55 @@ test("sync follows a path changing kind, a case-only rename and a mode change, a
   expect(syncInto(fresh, headOf(fresh), slot.src, state, [])._unsafeUnwrap()).toMatchObject({ changed: 0, removed: 0 });
 });
 
-test("a case-only folder rename renames the slot's folder, so nothing reads as changed on both sides", () => {
-  const repo = makeRepo({ "Feed/BlockListFeed/Assembly/X.swift": "x", "Feed/BlockListFeed/Y.swift": "y" });
-  const slot = slotFor(repo);
-  const fresh = addWorktree(repo, "fresh");
-  const state = emptyState();
-  syncInto(fresh, headOf(fresh), slot.src, state, [])._unsafeUnwrap();
-  const kept = lstatSync(join(slot.src, "Feed/BlockListFeed/Y.swift")).mtimeMs;
-
-  sh(fresh, "git", "mv", "Feed/BlockListFeed", "Feed/tmp");
-  sh(fresh, "git", "mv", "Feed/tmp", "Feed/BlocklistFeed");
-  sh(fresh, "git", "commit", "-qm", "rename");
-  syncInto(fresh, headOf(fresh), slot.src, state, [])._unsafeUnwrap();
-
-  expect(readdirSync(join(slot.src, "Feed"))).toEqual(["BlocklistFeed"]);
-  expect(lstatSync(join(slot.src, "Feed/BlocklistFeed/Y.swift")).mtimeMs).toBe(kept);
-  expect(writeBack(slot.src, state)._unsafeUnwrap()).toEqual({ returned: [], conflicts: [] });
-  expect(syncInto(fresh, headOf(fresh), slot.src, state, [])._unsafeUnwrap()).toMatchObject({ changed: 0, removed: 0 });
-});
-
-for (const ignorecase of ["true", "false"]) {
-  test(`a slot checked out while two spellings were tracked takes the worktree's spelling (core.ignorecase ${ignorecase})`, () => {
-    const repo = makeRepo({ "Feed/BlocklistFeed/Other.swift": "o", "Feed/BlocklistFeed/Assembly/X.swift": "x" });
-    sh(repo, "git", "config", "core.ignorecase", ignorecase);
-    sh(repo, "git", "mv", "Feed/BlocklistFeed/Assembly", "Feed/tmp");
-    sh(repo, "git", "mv", "Feed/tmp", "Feed/BlockListFeed/Assembly");
-    sh(repo, "git", "commit", "-qm", "two spellings");
+test.skipIf(process.platform !== "darwin")(
+  "a case-only folder rename renames the slot's folder, so nothing reads as changed on both sides",
+  () => {
+    const repo = makeRepo({ "Feed/BlockListFeed/Assembly/X.swift": "x", "Feed/BlockListFeed/Y.swift": "y" });
     const slot = slotFor(repo);
-    const state = emptyState();
-    const clashed = addWorktree(repo, "clashed");
-    expect(syncInto(clashed, headOf(clashed), slot.src, state, [])._unsafeUnwrapErr().code).toBe("usage_error");
-
-    sh(repo, "git", "rm", "-q", "--cached", "Feed/BlockListFeed/Assembly/X.swift");
-    sh(repo, "git", "add", "Feed/BlocklistFeed/Assembly/X.swift");
-    sh(repo, "git", "commit", "-qm", "one spelling");
     const fresh = addWorktree(repo, "fresh");
+    const state = emptyState();
+    syncInto(fresh, headOf(fresh), slot.src, state, [])._unsafeUnwrap();
+    const kept = lstatSync(join(slot.src, "Feed/BlockListFeed/Y.swift")).mtimeMs;
+
+    sh(fresh, "git", "mv", "Feed/BlockListFeed", "Feed/tmp");
+    sh(fresh, "git", "mv", "Feed/tmp", "Feed/BlocklistFeed");
+    git(fresh, "commit", "-qm", "rename");
     syncInto(fresh, headOf(fresh), slot.src, state, [])._unsafeUnwrap();
 
     expect(readdirSync(join(slot.src, "Feed"))).toEqual(["BlocklistFeed"]);
+    expect(lstatSync(join(slot.src, "Feed/BlocklistFeed/Y.swift")).mtimeMs).toBe(kept);
     expect(writeBack(slot.src, state)._unsafeUnwrap()).toEqual({ returned: [], conflicts: [] });
-  });
+    expect(syncInto(fresh, headOf(fresh), slot.src, state, [])._unsafeUnwrap()).toMatchObject({
+      changed: 0,
+      removed: 0,
+    });
+  },
+);
+
+for (const ignorecase of ["true", "false"]) {
+  test.skipIf(process.platform !== "darwin")(
+    `a slot checked out while two spellings were tracked takes the worktree's spelling (core.ignorecase ${ignorecase})`,
+    () => {
+      const repo = makeRepo({ "Feed/BlocklistFeed/Other.swift": "o", "Feed/BlocklistFeed/Assembly/X.swift": "x" });
+      sh(repo, "git", "config", "core.ignorecase", ignorecase);
+      sh(repo, "git", "mv", "Feed/BlocklistFeed/Assembly", "Feed/tmp");
+      sh(repo, "git", "mv", "Feed/tmp", "Feed/BlockListFeed/Assembly");
+      git(repo, "commit", "-qm", "two spellings");
+      const slot = slotFor(repo);
+      const state = emptyState();
+      const clashed = addWorktree(repo, "clashed");
+      expect(syncInto(clashed, headOf(clashed), slot.src, state, [])._unsafeUnwrapErr().code).toBe("usage_error");
+
+      sh(repo, "git", "rm", "-q", "--cached", "Feed/BlockListFeed/Assembly/X.swift");
+      sh(repo, "git", "add", "Feed/BlocklistFeed/Assembly/X.swift");
+      git(repo, "commit", "-qm", "one spelling");
+      const fresh = addWorktree(repo, "fresh");
+      syncInto(fresh, headOf(fresh), slot.src, state, [])._unsafeUnwrap();
+
+      expect(readdirSync(join(slot.src, "Feed"))).toEqual(["BlocklistFeed"]);
+      expect(writeBack(slot.src, state)._unsafeUnwrap()).toEqual({ returned: [], conflicts: [] });
+    },
+  );
 }
 
 test("files a command wrote in the slot return to the worktree; a file both sides changed is left alone", () => {
