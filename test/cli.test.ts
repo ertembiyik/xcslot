@@ -112,6 +112,10 @@ test("xcodebuild sees the same environment from every worktree and agent session
     TERM_SESSION_ID: id,
     CLAUDE_CODE_SESSION_ID: id,
     CODEX_THREAD_ID: id,
+    T3CODE_THREAD_ID: id,
+    GHOSTTY_SURFACE_ID: id,
+    AI_AGENT: id,
+    __MISE_SESSION: id,
     KEEP_ME: "1",
   });
 
@@ -123,7 +127,9 @@ test("xcodebuild sees the same environment from every worktree and agent session
   expect(await seen(second, "2")).toBe(first);
   expect(first).toContain("KEEP_ME=1\n");
   expect(first).toMatch(/^PWD=.*\/1\/src$/m);
-  expect(first).not.toMatch(/^(OLDPWD|TERM_SESSION_ID|CLAUDE_|CODEX_|XCSLOT_WORKTREE)/m);
+  expect(first).not.toMatch(
+    /^(OLDPWD|TERM_SESSION_ID|CLAUDE_|CODEX_|T3CODE_|GHOSTTY_|AI_AGENT|__MISE_|XCSLOT_WORKTREE)/m,
+  );
 
   const run = await cli(["run", "--", "sh", "-c", "echo $XCSLOT_WORKTREE"], { cwd: second, home });
   expect(run.stdout).toBe(`${second}\n`);

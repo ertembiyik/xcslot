@@ -130,7 +130,9 @@ A slot costs about what one DerivedData of the project costs, plus a checkout.
 
 Xcode hashes the whole environment into its build plan, so a variable that differs between two callers makes the
 next build plan again, about 4 s on a large app. xcslot therefore leaves out variables that change per shell or agent
-session: `OLDPWD`, `SHLVL`, `_`, terminal and tmux session ids, and everything starting with `CLAUDE_`, `CLAUDECODE`,
-`CODEX_` or `CURSOR_`. Anything else you export reaches the build as it is.
+session: `OLDPWD`, `SHLVL`, `_`, `AI_AGENT`, terminal and tmux session ids, and everything starting with `CLAUDE_`,
+`CLAUDECODE`, `CODEX_`, `CURSOR_`, `T3CODE_`, `VSCODE_`, `GHOSTTY_`, `WEZTERM_`, `KITTY_`, `ALACRITTY_`, `WARP_`, `ZELLIJ` or
+mise's shell hook (`__MISE_`, `MISE_SHELL`). Anything else you export reaches the build as it is, so a variable that
+differs between your terminals, a different `PATH` say, still makes the build plan again.
 
 A script started by `xcslot run` that calls `xcslot xcodebuild` again uses the slot it is already in.

@@ -54,8 +54,26 @@ const SESSION_ENV = [
   "XPC_FLAGS",
   "XPC_SERVICE_NAME",
   "__CFBundleIdentifier",
+  "LaunchInstanceID",
+  "AI_AGENT",
+  "MISE_SHELL",
 ];
-const SESSION_ENV_PREFIXES = ["CLAUDE_", "CLAUDECODE", "CODEX_", "CURSOR_"];
+// Agents, terminals, editors and shell hooks that export a session, pane, surface or socket id.
+const SESSION_ENV_PREFIXES = [
+  "CLAUDE_",
+  "CLAUDECODE",
+  "CODEX_",
+  "CURSOR_",
+  "T3CODE_",
+  "VSCODE_",
+  "GHOSTTY_",
+  "WEZTERM_",
+  "KITTY_",
+  "ALACRITTY_",
+  "WARP_",
+  "ZELLIJ",
+  "__MISE_",
+];
 
 /** The environment of a command run in a slot: the same for every worktree and agent session that builds there. */
 export function slotCommandEnv(env: Readonly<Record<string, string | undefined>>, cwd: string) {
