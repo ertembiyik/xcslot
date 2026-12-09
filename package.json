@@ -1,6 +1,6 @@
 {
   "name": "xcslot",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "Warm Xcode build slots for parallel coding agents",
   "license": "MIT",
   "private": true,
