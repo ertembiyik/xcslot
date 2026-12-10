@@ -21,7 +21,7 @@ export interface LockEnv {
   now(): number;
 }
 
-// The owner file is written right after mkdir; a lock without one for this long lost its owner in between.
+// INVARIANT: the owner file is written right after mkdir; a lock without one for this long lost its owner in between.
 const OWNERLESS_GRACE_MS = 10_000;
 
 function readOwner(dir: string): Owner | undefined {

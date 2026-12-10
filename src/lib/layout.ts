@@ -37,7 +37,7 @@ export function resolveRepo(from: string, root: string): Result<Repo, XcslotErro
   }
   const worktree = top.value.trim();
   return git(worktree, "rev-parse", "--path-format=absolute", "--git-common-dir").map((out) => {
-    // A bare repository or a separate git dir has no main checkout; the git dir itself names the repository.
+    // INVARIANT: a bare repository or a separate git dir has no main checkout; the git dir itself names the repository.
     const common = out.trim();
     const main = basename(common) === ".git" ? dirname(common) : common;
     return { worktree, main, dir: repoDir(root, main) };

@@ -69,7 +69,7 @@ test("two callers taking over the same dead lock end with one holder", () => {
   const alive: Record<number, string> = { 20: "Mon 2", 30: "Mon 3" };
   let aGot = false;
   let interleaved = false;
-  // B's first look at the dead owner lets A take the lock over in between.
+  // INVARIANT: B's first look at the dead owner lets A take the lock over in between.
   const b = lockEnvFor(20, {
     startOf: (pid) => {
       if (pid === 10 && !interleaved) {
@@ -400,7 +400,8 @@ test("only the newest logs are kept", () => {
 
 test("a step that rewrites its own input is done for the input it was given and for the one it left", async () => {
   const root = scratch();
-  write(root, { "deps.lock": "resolved by someone else" });
+  const committedLock = "resolved by someone else";
+  write(root, { "deps.lock": committedLock });
   const step: PrepareStep = {
     name: "resolve",
     argv: ["resolve"],
@@ -419,8 +420,7 @@ test("a step that rewrites its own input is done for the input it was given and 
   expect((await prepare([step], state, resolve, log))._unsafeUnwrap()).toEqual(["resolve"]);
   expect((await prepare([step], state, resolve, log))._unsafeUnwrap()).toEqual([]);
 
-  // The next worktree still holds the lock file as it was committed.
-  writeFileSync(join(root, "deps.lock"), "resolved by someone else");
+  writeFileSync(join(root, "deps.lock"), committedLock);
   expect((await prepare([step], state, resolve, log))._unsafeUnwrap()).toEqual([]);
 
   writeFileSync(join(root, "deps.lock"), "a new dependency");

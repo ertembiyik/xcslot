@@ -1,4 +1,4 @@
-// Compiles the standalone binaries: `bun scripts/build.ts` for both Macs, `--target host` for this machine only.
+/** Compiles the standalone binaries: `bun scripts/build.ts` for both Macs, `--target host` for this machine only. */
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 
 const TARGETS = { "darwin-arm64": "bun-darwin-arm64", "darwin-x64": "bun-darwin-x64" } as const;
@@ -25,5 +25,5 @@ for (const { name, target } of builds) {
   );
   if (done.exitCode !== 0) process.exit(done.exitCode);
 }
-// Bun 1.4.5 leaves a copy of itself (`.<hash>.bun-build`) in the working directory after each compile.
+// WORKAROUND: Bun 1.4.5 leaves a copy of itself (`.<hash>.bun-build`) in the working directory after each compile.
 for (const name of readdirSync(".")) if (name.endsWith(".bun-build")) rmSync(name);

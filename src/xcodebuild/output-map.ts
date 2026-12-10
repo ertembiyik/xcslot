@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 
 const escapeRegExp = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
-// macOS reaches /var, /tmp and /etc through /private, and tools print either form of the same path.
+/** macOS reaches /var, /tmp and /etc through /private, and tools print either form of the same path. */
 export const spellings = (path: string) => [...new Set([path, path.replace(/^\/private(?=\/(var|tmp|etc)\/)/, "")])];
 
 export interface LineMapper {
@@ -11,9 +11,9 @@ export interface LineMapper {
   readonly needles: ReadonlyArray<string>;
 }
 
-// Where a printed path can end before the line does; candidates are tried from the longest down.
+// INVARIANT: a printed path can end at any of these before the line does; candidates are tried from the longest down.
 const PATH_END = /[\s)\]>,;]/;
-// A path rarely holds more spaces than this; a compiler's command line holds thousands after one.
+// SOURCE: a path rarely holds more spaces than this; a compiler's command line holds thousands after one.
 const MAX_ENDS = 8;
 
 /**
@@ -27,8 +27,7 @@ export function createPathMapper(
 ): LineMapper {
   const roots = spellings(slotSrc);
   const root = `(?:${roots.map(escapeRegExp).join("|")})`;
-  // A path starts after a non-path character, an ANSI style or `file://`, and runs, spaces included, to a colon,
-  // a quote, a control character or the next root.
+  // INVARIANT: a path starts after a non-path character, an ANSI style or `file://`; spaces don't end it.
   const pattern = new RegExp(
     `(?:(?<=\\x1b\\[[0-9;]*m)|(?<=file://)|(?<![\\w/.-]))${root}((?:/(?:(?!${root})[^:'"\\x00-\\x1f])*)?)`,
     "g",

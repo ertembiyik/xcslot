@@ -23,14 +23,14 @@ import { git, gitList } from "../lib/proc.ts";
 import { err, ok, Result } from "../lib/result.ts";
 import type { FileStat, SlotState } from "./state.ts";
 
-// Ignored files pulled in by `includeIgnored` must never drag fetched or generated trees along.
+// INVARIANT: ignored files pulled in by `includeIgnored` must never drag fetched or generated trees along.
 const NEVER_MIRRORED = /(^|\/)(\.build|DerivedData|Derived|Pods|node_modules|[^/]+\.xcodeproj|[^/]+\.xcworkspace)\//;
 
 function lstat(path: string): Stats | undefined {
   try {
     return lstatSync(path, { throwIfNoEntry: false });
   } catch (error) {
-    // A listed path under what is now a file: it is gone, like a missing one.
+    // INVARIANT: a listed path under what is now a file is gone, like a missing one.
     if (systemErrorCode(error) === "ENOTDIR") return undefined;
     throw error;
   }
@@ -81,9 +81,9 @@ function respellFolders(slotSrc: string, dir: string): void {
   const root = realpathSync.native(slotSrc);
   const want = dir.split("/").filter((part) => part !== ".");
   if (want.length === 0 || !lstat(join(root, ...want))?.isDirectory()) return;
-  // realpath reads each name as the volume stores it, so it shows the spelling the slot's folders still have.
+  // INVARIANT: realpath reads each name as the volume stores it, so it shows the spelling the slot's folders have.
   const have = relative(root, realpathSync.native(join(root, ...want))).split("/");
-  // Anything but a difference in case (a symlinked parent) is not a spelling to fix.
+  // INVARIANT: anything but a difference in case (a symlinked parent) is not a spelling to fix.
   if (have.length !== want.length || have.some((name, depth) => name.toLowerCase() !== want[depth]?.toLowerCase())) {
     return;
   }
@@ -105,14 +105,14 @@ function copyEntry(from: string, stats: Stats, to: string): void {
   }
   copyFileSync(from, to, constants.COPYFILE_FICLONE);
   chmodSync(to, stats.mode & 0o7777);
-  // A clone carries the source's mtime; a changed file must not look like the one the build record knows.
+  // INVARIANT: a clone carries the source's mtime; a changed file must not look like the one the build record knows.
   const now = new Date();
   utimesSync(to, now, now);
 }
 
 /** Tracked and untracked-unignored files, plus the ignored ones the project names as build inputs. */
 export function listTree(top: string, includeIgnored: ReadonlyArray<string>): Result<Array<string>, XcslotError> {
-  // A checked-out submodule is listed by its files; on its own, a gitlink is a directory that mirrors as nothing.
+  // INVARIANT: a checked-out submodule is listed by its files; alone, a gitlink is a directory that mirrors as nothing.
   const tracked = gitList(top, "ls-files", "-c", "--recurse-submodules");
   const untracked = untrackedIn(top, "");
   return Result.combine([tracked, untracked]).andThen(([cached, others]) => {
@@ -159,7 +159,7 @@ function untrackedIn(top: string, prefix: string): Result<Array<string>, XcslotE
 /** Marks a folder of products handed out by xcslot; such a folder is an output, never a build input. */
 export const PRODUCTS_MARKER = ".xcslot-products";
 
-// git lists a nested repository or worktree as one entry with a trailing slash; it is not a file to copy.
+// WORKAROUND: git lists a nested repository or worktree as one entry with a trailing slash; it is not a file to copy.
 function entriesOnly(paths: ReadonlyArray<string>): Array<string> {
   const handedOut = paths
     .filter((path) => path === PRODUCTS_MARKER || path.endsWith(`/${PRODUCTS_MARKER}`))
@@ -184,7 +184,7 @@ export function syncInto(
   state: SlotState,
   includeIgnored: ReadonlyArray<string>,
 ): Result<SyncResult, XcslotError> {
-  // Moves HEAD and the index only, so build scripts that ask git for the commit see the worktree's.
+  // INVARIANT: moves HEAD and the index only, so build scripts that ask git for the commit see the worktree's.
   const moved = git(slotSrc, "reset", "-q", "--mixed", head);
   if (moved.isErr()) return err(moved.error);
   const listed = listTree(top, includeIgnored);
@@ -198,7 +198,7 @@ export function syncInto(
   let changed = 0;
   let removed = 0;
   try {
-    // git lists a tracked file deleted in the worktree; what is mirrored is what is on disk.
+    // INVARIANT: git lists a tracked file deleted in the worktree; what is mirrored is what is on disk.
     const sources = new Map<string, Stats>();
     for (const path of listed.value) {
       const source = lstat(join(top, path));
@@ -214,17 +214,17 @@ export function syncInto(
         }),
       );
     }
-    // A slot git checked out can spell a folder the way an older commit did; a first sync copies everything anyway.
+    // INVARIANT: a slot git checked out can spell a folder as an older commit did; a first sync copies all anyway.
     if (ignoresCase && Object.keys(state.files).length === 0) {
       for (const dir of new Set([...sources.keys()].map(dirname))) respellFolders(slotSrc, dir);
     }
-    // Removals first, so a path that turned from a file into a directory, or back, is free before the copy.
+    // INVARIANT: removals first, so a path that turned from a file into a directory, or back, is free before the copy.
     for (const path of new Set([...entriesOnly(inSlot.value), ...Object.keys(state.files)])) {
       if (sources.has(path)) continue;
       const parent = realParent(slotSrc, path, realDirs);
       const found = parent && lstat(join(slotSrc, path));
       if (!found || found.isDirectory()) continue;
-      // On a case-insensitive volume a case-only rename names the same file; rename it rather than delete both.
+      // INVARIANT: on a case-insensitive volume a case-only rename names one file; rename it rather than delete both.
       const twin = byFoldedCase.get(path.toLowerCase());
       const twinFound = twin && lstat(join(slotSrc, twin));
       if (twin && twinFound && twinFound.ino === found.ino && twinFound.dev === found.dev) {
@@ -295,7 +295,7 @@ export function writeBack(slotSrc: string, state: SlotState): Result<WriteBack, 
       const before = state.files[path];
       if (before && sameStat(before.dst, statOf(inSlot))) continue;
       const inTree = lstat(join(top, path));
-      // The worktree's copy must still be the one that was synced; an edit made during the build wins.
+      // INVARIANT: the worktree's copy must still be the one that was synced; an edit made during the build wins.
       if (before ? !sameStat(before.src, statOf(inTree)) : inTree !== undefined) {
         conflicts.push(path);
         continue;

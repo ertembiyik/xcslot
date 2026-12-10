@@ -9,7 +9,7 @@ export interface Completed {
   readonly stderr: string;
 }
 
-// `git rev-parse --local-env-vars`: a git hook exports some, which would aim git in the slot at the caller's repository.
+// SOURCE: `git rev-parse --local-env-vars`; a git hook exports some, aiming git in the slot at the caller's repository.
 const GIT_REPOSITORY_ENV = [
   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
   "GIT_CONFIG",
@@ -34,8 +34,7 @@ export function withoutGitRepositoryEnv(env: Readonly<Record<string, string | un
   return kept;
 }
 
-// Xcode hashes the whole environment into its build description, so a variable that differs per shell or agent
-// session makes the next build re-plan: about 4 s on IceCubesApp, on Xcode 27.0 and 27.3 beta 2.
+// SOURCE: a per-session variable makes Xcode re-plan the next build: 4 s on IceCubesApp, Xcode 27.0 and 27.3 beta 2.
 const SESSION_ENV = [
   "OLDPWD",
   "SHLVL",
@@ -58,7 +57,6 @@ const SESSION_ENV = [
   "AI_AGENT",
   "MISE_SHELL",
 ];
-// Agents, terminals, editors and shell hooks that export a session, pane, surface or socket id.
 const SESSION_ENV_PREFIXES = [
   "CLAUDE_",
   "CLAUDECODE",
@@ -137,7 +135,7 @@ function psStart(pid: number, env: Record<string, string | undefined>): string |
 }
 
 export const systemProcesses: ProcessTable = {
-  // ps prints the start time in the caller's time zone and locale; every reader must see the same string.
+  // INVARIANT: ps prints the start time in the caller's time zone and locale; every reader must see the same string.
   startOf: (pid) => psStart(pid, { PATH: process.env.PATH, TZ: "UTC", LC_ALL: "C" }),
   localStartOf: (pid) => psStart(pid, process.env),
 };

@@ -148,7 +148,6 @@ export async function run(argv: ReadonlyArray<string>, deps: Deps): Promise<numb
       writeFailure(mode, deps.stderr, usage);
       return exitCodes.usage_error;
     }
-    // Reaching here is a bug in xcslot, not something the caller did.
     writeFailure(
       mode,
       deps.stderr,

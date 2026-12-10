@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addWorktree, cli, makeRepo, scratch, sh, write } from "./helpers.ts";
 
-// Real xcodebuild, real APFS clones: minutes, not seconds, so it runs only where asked (the macOS CI job).
+// INVARIANT: real xcodebuild and real APFS clones take minutes, so this runs only where asked (the macOS CI job).
 const enabled = process.env.XCSLOT_E2E === "1" && process.platform === "darwin" && Bun.which("xcodebuild") !== null;
 
 const PACKAGE = `// swift-tools-version:5.9
@@ -63,7 +63,7 @@ describe.skipIf(!enabled)("with real xcodebuild", () => {
       second,
     );
 
-    // A bundle's dSYM sits beside it: a file added inside a signed bundle breaks its seal.
+    // INVARIANT: a bundle's dSYM sits beside it, because a file added inside a signed bundle breaks its seal.
     const framework = join(second, "out", config, "PackageFrameworks", "Greeter.framework");
     expect(existsSync(`${framework}.dSYM/Contents/Resources/DWARF/Greeter`)).toBe(true);
     expect(readdirSync(framework, { recursive: true }).filter((name) => String(name).includes(".dSYM"))).toEqual([]);
@@ -74,7 +74,7 @@ describe.skipIf(!enabled)("with real xcodebuild", () => {
     const diagnostics = (failed.stdout + failed.stderr).split("\n").filter((line) => line.includes(": error:"));
     expect(diagnostics[0]).toStartWith(`${second}/Sources/Greeter/Greeter.swift:5:19: error:`);
 
-    // The slot has since been rebuilt from a broken tree; the handed-out binary must still debug by worktree paths.
+    // INVARIANT: the slot was rebuilt from a broken tree; the handed-out binary must still debug by worktree paths.
     const lldb = sh(
       second,
       "xcrun",

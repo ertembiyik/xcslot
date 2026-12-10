@@ -53,7 +53,7 @@ function tuistSteps(
   const manifest = tuistManifest(tracked);
   if (manifest === undefined) return [];
   const rel = dirname(manifest);
-  // A command run elsewhere in the repository, such as `swift build` in a standalone package, needs no project.
+  // INVARIANT: a command run elsewhere in the repo, such as `swift build` in a standalone package, needs no project.
   if (!touched.some((path) => within(path, rel) || within(rel, path))) return [];
   const projectDir = join(slotSrc, rel);
   const inProject = tracked.filter((path) => rel === "." || path.startsWith(`${rel}/`));
@@ -74,7 +74,7 @@ function tuistSteps(
     argv: tuistArgv("generate", "--no-open"),
     cwd: projectDir,
     inputs: inProject.filter((path) => TUIST_MANIFEST.test(path)).map((path) => join(slotSrc, path)),
-    // Manifests glob sources, so a file added or removed changes the project without touching a manifest.
+    // INVARIANT: manifests glob sources, so a file added or removed changes the project without touching a manifest.
     salt: inProject.join("\0"),
     outputs: ["*.xcodeproj", "*.xcworkspace", "Derived"],
   });

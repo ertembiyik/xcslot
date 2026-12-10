@@ -1,4 +1,7 @@
-// Regenerates the output tables in docs/reference.md from the zod schemas: `bun scripts/docs.ts`, or `--check` to only compare.
+/**
+ * Regenerates the output tables in docs/reference.md from the zod schemas: `bun scripts/docs.ts`, or `--check` to
+ * only compare.
+ */
 import { readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { documentedOutputs } from "../src/commands/schemas.ts";
@@ -40,7 +43,7 @@ export function render(reference: string): string {
   return formatted(text);
 }
 
-// The formatter aligns table columns, so the generated text goes through it before it is written or compared.
+// INVARIANT: the formatter aligns table columns, so generated text goes through it before it is written or compared.
 function formatted(markdown: string): string {
   const done = Bun.spawnSync(["bun", "fmt", "--stdin-filepath", REFERENCE], { stdin: Buffer.from(markdown) });
   if (done.exitCode !== 0) throw new Error(`bun fmt failed: ${done.stderr.toString()}`);

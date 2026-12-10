@@ -33,7 +33,7 @@ function hook(command: string, options: { cwd?: string; path?: string; env?: Rec
   return reason.match(/warm slot: ([\s\S]*)\nRun it unchanged/)?.[1];
 }
 
-// The hook reads its input with macOS's plutil; elsewhere it lets every command run.
+// INVARIANT: the hook reads its input with macOS's plutil; elsewhere it lets every command run.
 test.skipIf(process.platform !== "darwin")(
   "the hook puts xcslot in front of xcodebuild wherever a command starts",
   () => {

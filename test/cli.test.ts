@@ -101,7 +101,7 @@ test("xcodebuild sees the same environment from every worktree and agent session
   const second = addWorktree(repo, "two");
   const home = scratch();
   const bin = join(scratch(), "bin");
-  // A file, not stdout: xcslot maps slot paths in the output back to the worktree.
+  // INVARIANT: a file, not stdout, because xcslot maps slot paths in the output back to the worktree.
   write(bin, { xcodebuild: ["#!/bin/sh", 'env | sort > "$HOME/env.txt"'].join("\n") });
   chmodSync(join(bin, "xcodebuild"), 0o755);
   const session = (id: string, from: string) => ({
@@ -214,7 +214,7 @@ test("a folder sync cannot read fails as sync_failed, not as an internal error",
   }
 });
 
-// Clones products with `cp -c`, which only macOS has.
+// INVARIANT: products are cloned with `cp -c`, which only macOS has.
 test.skipIf(process.platform !== "darwin")(
   "products land where the caller asked: a build setting, a used DerivedData, a --products-to checked first",
   async () => {

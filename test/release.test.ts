@@ -13,7 +13,7 @@ test("the reference's output tables match the schemas", () => {
 test("the compiled binary starts, reports its version and prints the catalog as one JSON document", () => {
   const dir = scratch();
   const binary = join(dir, "xcslot");
-  // Bun 1.4.5 leaves a copy of itself in the directory it compiles from; the scratch directory takes it.
+  // WORKAROUND: Bun 1.4.5 leaves a copy of itself in the directory it compiles from; the scratch directory takes it.
   sh(dir, "bun", "build", "--compile", join(process.cwd(), "src/bin.ts"), "--outfile", binary);
   expect(sh(process.cwd(), binary, "--version").trim()).toBe(version);
   const catalog = JSON.parse(sh(process.cwd(), binary, "commands")) as {
