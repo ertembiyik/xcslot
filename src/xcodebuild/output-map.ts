@@ -11,10 +11,8 @@ export interface LineMapper {
   readonly needles: ReadonlyArray<string>;
 }
 
-// INVARIANT: a printed path can end at any of these before the line does; candidates are tried from the longest down.
 const PATH_END = /[\s)\]>,;]/;
-// SOURCE: a path rarely holds more spaces than this; a compiler's command line holds thousands after one.
-const MAX_ENDS = 8;
+const MAX_END_CANDIDATES = 8;
 
 /**
  * Rewrites the slot's source paths in a command's output to the worktree's, so a diagnostic names the file the
@@ -27,7 +25,6 @@ export function createPathMapper(
 ): LineMapper {
   const roots = spellings(slotSrc);
   const root = `(?:${roots.map(escapeRegExp).join("|")})`;
-  // INVARIANT: a path starts after a non-path character, an ANSI style or `file://`; spaces don't end it.
   const pattern = new RegExp(
     `(?:(?<=\\x1b\\[[0-9;]*m)|(?<=file://)|(?<![\\w/.-]))${root}((?:/(?:(?!${root})[^:'"\\x00-\\x1f])*)?)`,
     "g",
@@ -46,10 +43,10 @@ export function createPathMapper(
     return line.replaceAll(pattern, (whole, rest: string) => {
       if (rest === "") return worktree;
       const ends: Array<number> = [];
-      for (let at = 1; at < rest.length && ends.length < MAX_ENDS; at++) {
+      for (let at = 1; at < rest.length && ends.length < MAX_END_CANDIDATES; at++) {
         if (PATH_END.test(rest.charAt(at))) ends.push(at);
       }
-      if (ends.length < MAX_ENDS) ends.push(rest.length);
+      if (ends.length < MAX_END_CANDIDATES) ends.push(rest.length);
       return ends.reverse().some((end) => present(worktree + rest.slice(0, end))) ? worktree + rest : whole;
     });
   };

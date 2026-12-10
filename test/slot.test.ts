@@ -69,7 +69,6 @@ test("two callers taking over the same dead lock end with one holder", () => {
   const alive: Record<number, string> = { 20: "Mon 2", 30: "Mon 3" };
   let aGot = false;
   let interleaved = false;
-  // INVARIANT: B's first look at the dead owner lets A take the lock over in between.
   const b = lockEnvFor(20, {
     startOf: (pid) => {
       if (pid === 10 && !interleaved) {

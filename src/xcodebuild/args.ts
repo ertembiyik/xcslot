@@ -91,8 +91,8 @@ export function rewriteArgs(args: ReadonlyArray<string>, places: Places): Rewrit
     } else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(arg)) {
       const at = arg.indexOf("=");
       const [name, setting] = [arg.slice(0, at), arg.slice(at + 1)];
-      // INVARIANT: a value built from other settings, `$(SRCROOT)/build`, is xcodebuild's to expand; it passes through.
-      if (PRODUCT_SETTINGS.has(name) && !/\$[({]/.test(setting)) {
+      const expandedByXcodebuild = /\$[({]/.test(setting);
+      if (PRODUCT_SETTINGS.has(name) && !expandedByXcodebuild) {
         const asked = resolve(places.cwd, setting);
         const built = intoSlot(asked, places);
         if (built !== asked && asked !== places.worktree) handOut.push({ from: built, to: asked });

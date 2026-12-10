@@ -112,6 +112,6 @@ export function ensureCheckout(repo: Repo, slot: SlotPaths, head: string): Resul
   if (existsSync(`${slot.src}/.git`)) return ok(false);
   mkdirSync(slot.dir, { recursive: true });
   writeFileSync(repoRecordPath(repo.dir), JSON.stringify({ main: repo.main }));
-  // WORKAROUND: -f re-adds a slot whose folder was deleted by hand; the caller's worktree works for a bare repo too.
+  // WORKAROUND: git refuses a path it still lists as a worktree after its folder was deleted by hand; -f re-adds it.
   return git(repo.worktree, "worktree", "add", "-f", "--detach", slot.src, head).map(() => true);
 }

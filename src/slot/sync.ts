@@ -23,14 +23,12 @@ import { git, gitList } from "../lib/proc.ts";
 import { err, ok, Result } from "../lib/result.ts";
 import type { FileStat, SlotState } from "./state.ts";
 
-// INVARIANT: ignored files pulled in by `includeIgnored` must never drag fetched or generated trees along.
 const NEVER_MIRRORED = /(^|\/)(\.build|DerivedData|Derived|Pods|node_modules|[^/]+\.xcodeproj|[^/]+\.xcworkspace)\//;
 
 function lstat(path: string): Stats | undefined {
   try {
     return lstatSync(path, { throwIfNoEntry: false });
   } catch (error) {
-    // INVARIANT: a listed path under what is now a file is gone, like a missing one.
     if (systemErrorCode(error) === "ENOTDIR") return undefined;
     throw error;
   }
@@ -81,14 +79,15 @@ function respellFolders(slotSrc: string, dir: string): void {
   const root = realpathSync.native(slotSrc);
   const want = dir.split("/").filter((part) => part !== ".");
   if (want.length === 0 || !lstat(join(root, ...want))?.isDirectory()) return;
-  // INVARIANT: realpath reads each name as the volume stores it, so it shows the spelling the slot's folders have.
-  const have = relative(root, realpathSync.native(join(root, ...want))).split("/");
-  // INVARIANT: anything but a difference in case (a symlinked parent) is not a spelling to fix.
-  if (have.length !== want.length || have.some((name, depth) => name.toLowerCase() !== want[depth]?.toLowerCase())) {
+  const onDisk = relative(root, realpathSync.native(join(root, ...want))).split("/");
+  if (
+    onDisk.length !== want.length ||
+    onDisk.some((name, depth) => name.toLowerCase() !== want[depth]?.toLowerCase())
+  ) {
     return;
   }
   for (const [depth, name] of want.entries()) {
-    const stored = have[depth];
+    const stored = onDisk[depth];
     if (stored === undefined || stored === name) continue;
     const parent = join(root, ...want.slice(0, depth));
     renameSync(join(parent, stored), join(parent, name));
@@ -198,7 +197,6 @@ export function syncInto(
   let changed = 0;
   let removed = 0;
   try {
-    // INVARIANT: git lists a tracked file deleted in the worktree; what is mirrored is what is on disk.
     const sources = new Map<string, Stats>();
     for (const path of listed.value) {
       const source = lstat(join(top, path));
@@ -214,8 +212,9 @@ export function syncInto(
         }),
       );
     }
-    // INVARIANT: a slot git checked out can spell a folder as an older commit did; a first sync copies all anyway.
-    if (ignoresCase && Object.keys(state.files).length === 0) {
+    // WORKAROUND: on a case-insensitive volume, git keeps a folder's spelling from the commit the slot was checked out at.
+    const firstSync = Object.keys(state.files).length === 0;
+    if (ignoresCase && firstSync) {
       for (const dir of new Set([...sources.keys()].map(dirname))) respellFolders(slotSrc, dir);
     }
     // INVARIANT: removals first, so a path that turned from a file into a directory, or back, is free before the copy.

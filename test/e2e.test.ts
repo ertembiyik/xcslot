@@ -3,7 +3,6 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addWorktree, cli, makeRepo, scratch, sh, write } from "./helpers.ts";
 
-// INVARIANT: real xcodebuild and real APFS clones take minutes, so this runs only where asked (the macOS CI job).
 const enabled = process.env.XCSLOT_E2E === "1" && process.platform === "darwin" && Bun.which("xcodebuild") !== null;
 
 const PACKAGE = `// swift-tools-version:5.9
@@ -74,7 +73,6 @@ describe.skipIf(!enabled)("with real xcodebuild", () => {
     const diagnostics = (failed.stdout + failed.stderr).split("\n").filter((line) => line.includes(": error:"));
     expect(diagnostics[0]).toStartWith(`${second}/Sources/Greeter/Greeter.swift:5:19: error:`);
 
-    // INVARIANT: the slot was rebuilt from a broken tree; the handed-out binary must still debug by worktree paths.
     const lldb = sh(
       second,
       "xcrun",

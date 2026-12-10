@@ -1,4 +1,23 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "extends": ["./node_modules/lint-config/oxlint/base.json"]
+  "extends": ["./node_modules/lint-config/oxlint/base.json"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "neverthrow",
+            "message": "Import Results from src/lib/result.ts, the one module that imports neverthrow."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/lib/result.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    }
+  ]
 }

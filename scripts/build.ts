@@ -1,4 +1,3 @@
-/** Compiles the standalone binaries: `bun scripts/build.ts` for both Macs, `--target host` for this machine only. */
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 
 const TARGETS = { "darwin-arm64": "bun-darwin-arm64", "darwin-x64": "bun-darwin-x64" } as const;

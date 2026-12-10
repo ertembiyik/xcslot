@@ -103,7 +103,6 @@ function touchedPaths(from: string, worktree: string, args: ReadonlyArray<string
     .flatMap((arg) => [arg, arg.slice(arg.indexOf("=") + 1)])
     .filter((value) => value.includes("/"))
     .map((value) => inside(resolve(from, value)));
-  // INVARIANT: a directory that cannot be placed counts as the root, so the project's steps still run.
   return [inside(from) ?? ".", ...named].filter((path) => path !== undefined);
 }
 
@@ -122,11 +121,9 @@ export async function runInSlot(
     );
   }
   const given = options.from === undefined ? deps.cwd : resolve(deps.cwd, options.from);
-  // INVARIANT: git reports the worktree by its real path; a symlinked spelling of `from` would point outside it.
   const from = existsSync(given) ? realpathSync(given) : given;
   const command = wrapped === "xcodebuild" ? ["xcodebuild", ...args] : [...args];
 
-  // INVARIANT: inside a slot already (a script run by `xcslot run` that builds), use that slot and take no second one.
   const outerDerivedData = deps.env.XCSLOT_DERIVED_DATA;
   if (outerDerivedData !== undefined) {
     const nested = wrapped === "xcodebuild" && !args.includes("-derivedDataPath") && !needsNoProject(args);
@@ -207,13 +204,11 @@ export async function runInSlot(
         : rewritten?.derivedDataAsked !== undefined
           ? join(rewritten.derivedDataAsked, "Build", "Products")
           : undefined;
-    // INVARIANT: checked before the build, so a folder that cannot take the products never fails a good build.
     if (options.productsTo !== undefined && asked !== undefined) {
       const usable = checkProductsDestination(asked);
       if (usable.isErr()) return err(usable.error);
     }
 
-    // INVARIANT: slots asked for on the command line must be able to build at once, or the extra ones only wait.
     const cap = Math.max(config.value.maxConcurrent, options.slots ?? 0);
     const permit = await acquirePermit(wait, root, cap, label);
     if (permit.isErr()) return err(permit.error);
@@ -224,7 +219,7 @@ export async function runInSlot(
       env: {
         XCSLOT_DERIVED_DATA: slot.derivedData,
         XCSLOT_SLOT_DIR: slot.src,
-        // INVARIANT: left out for xcodebuild; a value that differs per worktree makes every hand-off re-plan the build.
+        // INVARIANT: never passed to xcodebuild; a value that differs per worktree makes every hand-off re-plan the build.
         ...(wrapped === "run" && { XCSLOT_WORKTREE: repo.value.worktree }),
       },
       map,
@@ -250,7 +245,6 @@ export async function runInSlot(
     writeState(slot.state, state);
 
     let products = `${join(slot.derivedData, "Build", "Products")} (valid until the next build in slot ${slot.n})`;
-    // INVARIANT: a file both the build and the caller changed stays the caller's, here as in write-back.
     const conflicts = new Set(back.value.conflicts.map((path) => join(repo.value.worktree, path)));
     const keep = (path: string) => conflicts.has(path);
     const handOut = async (from: string, to: string, merge: boolean) => {
@@ -266,7 +260,6 @@ export async function runInSlot(
       products = `${asked}${done.value > 0 ? ` (${done.value} dSYMs)` : ""}`;
     }
     for (const { from: built, to } of ran.value === 0 ? (rewritten?.handOut ?? []) : []) {
-      // SAFETY: products go back only into a folder of outputs; one that holds tracked files is the caller's source.
       const tracked = gitList(repo.value.worktree, "ls-files", "--", relative(repo.value.worktree, to));
       if (tracked.isErr() || tracked.value.length > 0) {
         deps.stderr.write(`xcslot: left the products in ${built}: ${to} holds tracked files\n`);
