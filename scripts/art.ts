@@ -1,4 +1,3 @@
-// Renders the README's header, figures and chips from scripts/art/*.html with headless Chrome: `bun scripts/art.ts`.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -8,10 +7,9 @@ const Chips = z.array(z.object({ file: z.string(), svg: z.string() }));
 const unescape = (text: string) =>
   text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
 
-// Apple's license lets the bezel be drawn into mock-ups, not redistributed, so it stays out of git.
 if (!existsSync("scripts/art/bezel.png")) {
   throw new Error(
-    "scripts/art/bezel.png is missing: copy 'MacBook Pro M5 14-inch Space Black.png' from Bezel-MacBook-Pro-M5.dmg on developer.apple.com/design/resources",
+    "scripts/art/bezel.png is missing (Apple's license allows drawing it into mock-ups, not committing it): copy 'MacBook Pro M5 14-inch Space Black.png' from Bezel-MacBook-Pro-M5.dmg on developer.apple.com/design/resources",
   );
 }
 

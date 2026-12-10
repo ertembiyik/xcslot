@@ -2,10 +2,12 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { z } from "zod";
 
-// Size, mtime and mode; a state written before the mode was kept compares its files by content once.
+const MODE_NOT_RECORDED = -1;
 const fileStat = z.union([
   z.tuple([z.number(), z.number(), z.number()]),
-  z.tuple([z.number(), z.number()]).transform(([size, mtime]): [number, number, number] => [size, mtime, -1]),
+  z
+    .tuple([z.number(), z.number()])
+    .transform(([size, mtime]): [number, number, number] => [size, mtime, MODE_NOT_RECORDED]),
 ]);
 export type FileStat = z.output<typeof fileStat>;
 

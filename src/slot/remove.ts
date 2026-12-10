@@ -52,7 +52,6 @@ export function removeSlot(slot: SlotPaths, main: string | undefined, env: LockE
   const grave = join(dirname(slot.dir), `.removed-${slot.n}-${env.now()}`);
   renameSync(slot.dir, grave);
   rmSync(grave, { recursive: true, force: true });
-  // The checkout was a registered git worktree; without this the repository keeps a dangling entry.
   if (main !== undefined && existsSync(main)) exec(["git", "worktree", "prune"], main);
   return true;
 }

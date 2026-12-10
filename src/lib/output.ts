@@ -16,7 +16,7 @@ export function chooseMode(flags: { json: boolean }, stdoutIsTTY: boolean): Outp
   return flags.json || !stdoutIsTTY ? "json" : "human";
 }
 
-// Escape and control characters, bidirectional overrides and tag characters could rewrite what a terminal shows.
+// SAFETY: escape and control characters, bidi overrides and tag characters could rewrite what a terminal shows.
 // oxlint-disable-next-line no-control-regex -- matching control characters is the point
 const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f‪-‮⁦-⁩\u{e0000}-\u{e007f}]/gu;
 

@@ -80,10 +80,9 @@ export async function prepare(
     const dirs = generatedDirs(step.cwd, step.outputs);
     const generated = step.outputs.length === 0 || dirs.some((dir) => readdirSync(dir).length > 0);
     const present = generated && (step.requires ?? []).every(existsSync);
-    // A step after one that just ran runs too: what it reads may be what that step produced.
+    // INVARIANT: a step after one that just ran runs too: what it reads may be what that step produced.
     const given = keyOf(step);
     if (ran.length === 0 && state.prepared[step.name]?.includes(given) && present) continue;
-    // Listed only when the step runs: an output such as node_modules holds many files.
     const before = filesIn(dirs);
     const snapshot = new Map(
       before.map((path) => {
@@ -104,8 +103,7 @@ export async function prepare(
     const kept = restoreMtimes(snapshot, hashFile);
     if (snapshot.size > 0)
       log.write(`xcslot: ${step.name} left ${kept} of ${snapshot.size} generated files unchanged\n`);
-    // A step may rewrite its own inputs, as a resolver does with its lock file. Both versions count as done,
-    // so a worktree that still holds the earlier lock file does not run the step again.
+    // INVARIANT: a step may rewrite its inputs, as a resolver its lock file; both versions count as done.
     state.prepared[step.name] = [...new Set([given, keyOf(step)])];
     ran.push(step.name);
   }

@@ -1,37 +1,23 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "extends": ["./node_modules/lint-config/oxlint/base.json"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "neverthrow",
+            "message": "Import Results from src/lib/result.ts, the one module that imports neverthrow."
+          }
+        ]
+      }
+    ]
+  },
   "overrides": [
     {
-      // Baseline from the lint-config v0.2.0 bump: comments in these files predate lint-config/noise-comment. Drop a file once its comments are cleaned up.
-      "files": [
-        "scripts/art.ts",
-        "scripts/build.ts",
-        "scripts/docs.ts",
-        "src/adapters/steps.ts",
-        "src/commands/passthrough.ts",
-        "src/lib/layout.ts",
-        "src/lib/output.ts",
-        "src/lib/proc.ts",
-        "src/lib/result.ts",
-        "src/run.ts",
-        "src/slot/acquire.ts",
-        "src/slot/lock.ts",
-        "src/slot/prepare.ts",
-        "src/slot/remove.ts",
-        "src/slot/state.ts",
-        "src/slot/sync.ts",
-        "src/xcodebuild/args.ts",
-        "src/xcodebuild/output-map.ts",
-        "test/cli.test.ts",
-        "test/e2e.test.ts",
-        "test/hook.test.ts",
-        "test/release.test.ts",
-        "test/slot.test.ts"
-      ],
-      "rules": {
-        "lint-config/noise-comment": "off"
-      }
+      "files": ["src/lib/result.ts"],
+      "rules": { "no-restricted-imports": "off" }
     }
   ]
 }
