@@ -179,6 +179,22 @@ test("sync rewrites only files whose content differs, so every other file keeps 
   expect(existsSync(join(slot.src, "Local.xcconfig"))).toBe(false);
 });
 
+test("an ignored input named without a slash reaches the slot from every folder", () => {
+  const repo = makeRepo({ "A.swift": "a", ".gitignore": "**/GoogleService-Info.plist\nConfig/Secrets.xcconfig\n" });
+  const slot = slotFor(repo);
+  const fresh = addWorktree(repo, "fresh");
+  write(fresh, {
+    "GoogleService-Info.plist": "app",
+    "Widgets/GoogleService-Info.plist": "widgets",
+    "Config/Secrets.xcconfig": "KEY = 1",
+  });
+
+  syncInto(fresh, headOf(fresh), slot.src, emptyState(), ["*.xcconfig", "GoogleService-Info.plist"])._unsafeUnwrap();
+  expect(readFileSync(join(slot.src, "GoogleService-Info.plist"), "utf8")).toBe("app");
+  expect(readFileSync(join(slot.src, "Widgets/GoogleService-Info.plist"), "utf8")).toBe("widgets");
+  expect(readFileSync(join(slot.src, "Config/Secrets.xcconfig"), "utf8")).toBe("KEY = 1");
+});
+
 test("sync follows a path changing kind, a case-only rename and a mode change, and never writes outside the slot", () => {
   const outside = scratch();
   writeFileSync(join(outside, "a.txt"), "keep");
