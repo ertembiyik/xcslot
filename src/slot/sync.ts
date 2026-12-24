@@ -109,6 +109,10 @@ function copyEntry(from: string, stats: Stats, to: string): void {
   utimesSync(to, now, now);
 }
 
+// INVARIANT: a name without a slash matches at any depth, as in .gitignore; as a plain pathspec it would match only the root.
+const atAnyDepth = (pattern: string) =>
+  pattern.includes("/") || pattern.startsWith(":") ? pattern : `:(glob)**/${pattern}`;
+
 /** Tracked and untracked-unignored files, plus the ignored ones the project names as build inputs. */
 export function listTree(top: string, includeIgnored: ReadonlyArray<string>): Result<Array<string>, XcslotError> {
   // INVARIANT: a checked-out submodule is listed by its files; alone, a gitlink is a directory that mirrors as nothing.
@@ -117,8 +121,8 @@ export function listTree(top: string, includeIgnored: ReadonlyArray<string>): Re
   return Result.combine([tracked, untracked]).andThen(([cached, others]) => {
     const visible = [...cached, ...others];
     if (includeIgnored.length === 0) return ok(entriesOnly(visible));
-    return gitList(top, "ls-files", "-oi", "--exclude-standard", "--", ...includeIgnored).map((ignored) =>
-      entriesOnly([...visible, ...ignored.filter((path) => !NEVER_MIRRORED.test(path))]),
+    return gitList(top, "ls-files", "-oi", "--exclude-standard", "--", ...includeIgnored.map(atAnyDepth)).map(
+      (ignored) => entriesOnly([...visible, ...ignored.filter((path) => !NEVER_MIRRORED.test(path))]),
     );
   });
 }
