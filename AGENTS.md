@@ -34,9 +34,8 @@ exceptions, each with its reason. Suppress a single line with `// oxlint-disable
 - **stdout belongs to the wrapped command.** xcslot's own lines go to stderr with an `xcslot:` prefix, and its
   own failures are one JSON object on stderr with an exit code from `src/lib/errors.ts` (100 and up, outside
   the range xcodebuild uses).
-- **Expected failures are Results.** `neverthrow` is imported only through `src/lib/result.ts`; a thrown
-  exception is a bug and surfaces as `internal_error`. `run()` returns the exit code and never calls
-  `process.exit`.
+- **Expected failures are Results.** A thrown exception is a bug and surfaces as `internal_error`. `run()` returns
+  the exit code and never calls `process.exit`.
 - **Never prompt.** A destructive command needs `--yes` and otherwise fails with `confirmation_required`.
 - **A `next` hint names only a command in `READ_ONLY_COMMANDS`** and must run as printed.
 - **A lock's owner is a pid plus that process's start time**, so a reused pid cannot hold a dead lock. A slot
