@@ -71,13 +71,13 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: timeout 30 bun test --randomize
+      - run: timeout 30 bun test --randomize --parallel
 
   build:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v5
         with:
@@ -87,9 +87,16 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: timeout 35 bun scripts/build.ts
+      # Here and not in macos: the check only reads the file, and installing its gems takes most of a minute.
+      - name: the Homebrew formula passes brew style
+        run: |
+          mkdir -p "$RUNNER_TEMP/Formula"
+          printf '%064d  xcslot-darwin-arm64\n%064d  xcslot-darwin-x64\n' 0 1 > "$RUNNER_TEMP/checksums.txt"
+          sh .github/scripts/formula.sh v0.0.0 "$RUNNER_TEMP/checksums.txt" > "$RUNNER_TEMP/Formula/xcslot.rb"
+          /home/linuxbrew/.linuxbrew/bin/brew style "$RUNNER_TEMP/Formula/xcslot.rb"
 
   # Real xcodebuild, APFS clones and dsymutil. There is no merge queue on a personal account, so this is a
-  # required check on the pull request itself; the three jobs above still answer within a minute.
+  # required check on the pull request itself; the jobs above still answer first.
   macos:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
@@ -103,17 +110,16 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun test --randomize
-      - run: bun test test/e2e.test.ts
-        env:
-          XCSLOT_E2E: "1"
+      - name: tests, and the end-to-end test beside them
+        run: |
+          failed=0
+          bun test --randomize --parallel=2 > "$RUNNER_TEMP/tests.log" 2>&1 &
+          tests=$!
+          XCSLOT_E2E=1 bun test test/e2e.test.ts || failed=1
+          wait "$tests" || failed=1
+          cat "$RUNNER_TEMP/tests.log"
+          exit $failed
       - name: the compiled binary on a Mac
         run: |
           bun scripts/build.ts --target host
           ./dist/xcslot doctor
-      - name: the Homebrew formula passes brew style
-        run: |
-          mkdir -p "$RUNNER_TEMP/Formula"
-          printf '%064d  xcslot-darwin-arm64\n%064d  xcslot-darwin-x64\n' 0 1 > "$RUNNER_TEMP/checksums.txt"
-          sh .github/scripts/formula.sh v0.0.0 "$RUNNER_TEMP/checksums.txt" > "$RUNNER_TEMP/Formula/xcslot.rb"
-          brew style "$RUNNER_TEMP/Formula/xcslot.rb"
