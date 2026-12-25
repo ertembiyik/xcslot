@@ -113,5 +113,5 @@ and a reused process id cannot hold one. A waiting command prints who holds each
 ## Housekeeping
 
 Once a day, at the start of a command, xcslot removes slots of repositories that no longer exist and slots
-above the configured count that sat unused for a day. It keeps the last ten logs per repository. A slot that a
-command holds is never removed.
+above the configured count that sat unused for a day, and trims each repository's logs to the last ten. A slot
+that a command holds is never removed.
