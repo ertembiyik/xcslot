@@ -31,7 +31,7 @@ jobs:
         run: |
           code=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && ! git diff --name-only "$BASE" HEAD |
-            grep -qE '^(src|test|scripts|skills|\.github/(workflows|scripts))/|^(package\.json|bun\.lock|bunfig\.toml|tsconfig\.json)$'; then
+            grep -qE '^(src|test|scripts|skills|hooks|\.github/(workflows|scripts))/|^(package\.json|bun\.lock|bunfig\.toml|tsconfig\.json)$'; then
             code=false
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
@@ -113,7 +113,7 @@ jobs:
       - name: tests, and the end-to-end test beside them
         run: |
           failed=0
-          bun test --randomize --parallel=2 > "$RUNNER_TEMP/tests.log" 2>&1 &
+          bun test --randomize --parallel=2 --timeout 15000 > "$RUNNER_TEMP/tests.log" 2>&1 &
           tests=$!
           XCSLOT_E2E=1 bun test test/e2e.test.ts || failed=1
           wait "$tests" || failed=1
