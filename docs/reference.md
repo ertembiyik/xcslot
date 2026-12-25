@@ -39,7 +39,8 @@ xcslot xcodebuild --products-to build/out -scheme App -configuration Debug build
 ## What comes back
 
 - **Output and exit code** of the wrapped command, unchanged. Lines that start with `xcslot:` are xcslot's own
-  and go to stderr; the last one names the slot, the products and the full log (the last ten are kept).
+  and go to stderr; the last one names the slot, the products and the full log (once a day, all
+  but the last ten are deleted).
 - **Paths.** The slot's source paths in the output are rewritten to your worktree's, so
   `Sources/App/View.swift:12:5: error:` names the file you edit.
 - **Files the build wrote** into the source tree (recorded snapshot references, an updated `Package.resolved`,
